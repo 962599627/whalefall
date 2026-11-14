@@ -1938,8 +1938,13 @@ public final class MainActivity extends Activity {
  b.setBackground(bg(0xff172742, 12));
  b.setTag(key);
  b.setFocusable(true);
- b.setFocusableInTouchMode(isTvDevice());
+ b.setFocusableInTouchMode(true);
  b.setOnClickListener(v -> action.run());
+ // 1.9.444：按钮工厂统一补焦点环（原先只有 TV 端部分按钮有）
+ try {
+ TvNav.focusRing(this, b, 999);
+ } catch (Throwable ignored) {
+ }
  pressFeedback(b);
  b.setOnFocusChangeListener(
  (v, f) ->
