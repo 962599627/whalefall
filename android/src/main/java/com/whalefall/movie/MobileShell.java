@@ -1384,6 +1384,22 @@ final class MobileShell {
  MobileDetailScreen.bindTouchFeedback(pick);
  pick.setOnClickListener(x -> a.openListing(currentSite, v));
  pick.setTag("home-tonight-pick:" + c);
+ try {
+ pick.setOnKeyListener(
+ (v2, code, event) -> {
+ if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+ View chip = activeCategoryChip();
+ if (chip != null) {
+ AppLog.i("TvNav", "tonight-down -> category chip=" + chip.getTag());
+ chip.requestFocus();
+ return true;
+ }
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
  pick.setFocusable(true);
  pick.setFocusableInTouchMode(true);
  TvNav.cardFocus(a, pick, pick.hasFocus(), 12);
@@ -3249,11 +3265,64 @@ final class MobileShell {
  * 单张 3 列海报卡（与 iPhone `_buildVideoCard` 逐项一致）：`12dp` 圆角 `2:3` 海报 +
  * 底部渐变遮罩与右下 `remarks`，下方两行 `title` + `year · area`。
  */
+
+ /** 1.9.418：方向键拦截，保证遥控 ↑↓ 必经过分类行/筛选行（不依赖异步 id 接线）。 */
+ private View activeCategoryChip() {
+ try {
+ if (a.root == null) return null;
+ java.util.List<View> chips = new java.util.ArrayList<>();
+ java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+ q.push(a.root);
+ while (!q.isEmpty() && chips.size() < 40) {
+ View v = q.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
+ }
+ String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
+ if (tag.startsWith("home-cat:") && v.isFocusable() && v.isShown()) chips.add(v);
+ }
+ // 按屏幕位置从左到右排序，优先返回“推荐/电影”这类真实分类 chip
+ chips.sort(
+ (x, y) -> {
+ int[] px = new int[2], py = new int[2];
+ x.getLocationInWindow(px);
+ y.getLocationInWindow(py);
+ return Integer.compare(px[0], py[0]);
+ });
+ return chips.isEmpty() ? null : chips.get(0);
+ } catch (Throwable ignored) {
+ return null;
+ }
+ }
+
+ /** 1.9.418：影片卡 ↑ 时先跳分类行；分类行 ↓ 时回影片网格。 */
+ private void wireCardUpToCategory(final View card) {
+ try {
+ card.setOnKeyListener(
+ (v, code, event) -> {
+ if (event.getAction() != android.view.KeyEvent.ACTION_DOWN)
+ return false;
+ if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+ View chip = activeCategoryChip();
+ if (chip != null) {
+ AppLog.i("TvNav", "card-up -> category chip=" + chip.getTag());
+ chip.requestFocus();
+ return true;
+ }
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
+ }
+
  private LinearLayout buildVideoCard(Cms.Video v, int index) {
  final Cms.Site site = homeAdapter.site;
  LinearLayout card = a.vertical();
  card.setTag("home-video:" + index);
  MobileDetailScreen.bindTouchFeedback(card);
+ wireCardUpToCategory(card);
  card.setOnClickListener(view -> a.openListing(site, v));
  // 1.9.74：卡片必须作为可聚焦项暴露给焦点系统（RecyclerView 子项可摇到）
  card.setFocusable(true);
