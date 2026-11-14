@@ -2468,8 +2468,13 @@ final class HomeScreen {
  boolean localFiltering = VideoFilters.hasLocal(filterDefinitions(), state.selectedFilters);
  if (localFiltering && !state.videos.isEmpty()) status.setText("按片源已提供的影片资料筛选，可继续加载更多结果。");
  status.setVisibility(state.videos.isEmpty() || localFiltering ? View.VISIBLE : View.GONE);
- // Hiding the focused button would hand focus to the first tab and jump to the top.
- if (pendingFocus == null || !more.hasFocus()) more.setVisibility(View.GONE);
+ // 1.9.411：原来这里无条件把「加载更多」设为 GONE → GONE 的控件无法被遥控聚焦，
+ // 于是 TV 首页滑到底永远选不到加载更多。改为交给 updateMore() 按「是否还有更多」控制可见性。
+ if (windowEnd() >= state.videos.size() && state.page >= state.pages) {
+ more.setVisibility(View.GONE);
+ } else {
+ more.setVisibility(View.VISIBLE);
+ }
  appendCards(existing, gridEpoch, !append);
  }
 
