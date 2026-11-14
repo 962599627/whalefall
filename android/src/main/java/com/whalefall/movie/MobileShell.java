@@ -156,6 +156,8 @@ final class MobileShell {
  }
  }
  TextView homeLoadMoreRef;
+ /** 1.9.427：分类行 chip 引用（用于一次性生成上下焦点图，替代散点补丁）。 */
+ private final java.util.List<View> categoryChips = new java.util.ArrayList<>();
  TextView homeFilterBtnRef;
  boolean cloudInlineActive;
 
@@ -1617,6 +1619,7 @@ final class MobileShell {
  @Override
  public void run() {
  catRow.removeAllViews();
+ categoryChips.clear();
  // 1.9.422：整行打 tag，供 Activity 层「↑ 必经过分类行」定位（chip 自身 tag 不可靠）
  catRow.setTag("home-cat-row");
  wireCategoryHorizontal(catRow);
@@ -3154,6 +3157,13 @@ final class MobileShell {
  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
  lp.rightMargin = a.dp(8);
  row.addView(chip, lp);
+ // 1.9.427：统一记录 chip 引用并确保 tag（焦点图与 Activity 层定位都依赖它）
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setTag("home-cat:" + catId);
+ categoryChips.add(chip);
+ } catch (Throwable ignored) {
+ }
  if (active) homeActiveCategoryChip = chip;
  }
 
@@ -3317,6 +3327,36 @@ final class MobileShell {
  blankLp.rightMargin = col == homeCols - 1 ? 0 : a.dp(6);
  row.addView(new View(a), blankLp);
  }
+ }
+ // 1.9.427：一次性生成本行焦点图：同排左右互连、首排 ↑ 回分类行、末排 ↓ 到「加载更多」
+ try {
+ java.util.List<View> cells = new java.util.ArrayList<>();
+ for (int i = 0; i < row.getChildCount(); i++) {
+ View c = row.getChildAt(i);
+ if (c instanceof LinearLayout && c.isFocusable()) cells.add(c);
+ }
+ for (int i = 0; i < cells.size(); i++) {
+ View card = cells.get(i);
+ if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
+ if (i > 0) card.setNextFocusLeftId(cells.get(i - 1).getId());
+ if (i + 1 < cells.size()) card.setNextFocusRightId(cells.get(i + 1).getId());
+ }
+ if (rowIndex == 0 && !categoryChips.isEmpty()) {
+ for (int i = 0; i < cells.size(); i++) {
+ View card = cells.get(i);
+ View chip = categoryChips.get(Math.min(i, categoryChips.size() - 1));
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ card.setNextFocusUpId(chip.getId());
+ chip.setNextFocusDownId(card.getId());
+ }
+ }
+ boolean lastRow =
+ homeAdapter != null && rowIndex >= (homeAdapter.videos.size() + homeCols - 1) / homeCols - 1;
+ if (lastRow && homeLoadMoreRef != null && homeLoadMoreRef.getId() != View.NO_ID) {
+ for (View card : cells) card.setNextFocusDownId(homeLoadMoreRef.getId());
+ }
+ AppLog.i("TvNav", "row focus row=" + rowIndex + " cells=" + cells.size());
+ } catch (Throwable ignored) {
  }
  }
 
