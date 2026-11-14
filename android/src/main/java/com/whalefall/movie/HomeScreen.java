@@ -2697,8 +2697,42 @@ final class HomeScreen {
  }
  }
 
+ /** 1.9.415：遥控焦点移动时让滚动容器跟随，避免焦点跑到屏幕外看不见。 */
+ private android.view.ViewTreeObserver.OnGlobalFocusChangeListener focusFollow;
+
+ private void installFocusFollow() {
+ try {
+ if (a.root == null || !(a.scroll instanceof android.view.ViewGroup)) return;
+ final android.view.ViewGroup scroller = (android.view.ViewGroup) a.scroll;
+ if (focusFollow != null) a.root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusFollow);
+ focusFollow =
+ (oldFocus, newFocus) -> {
+ try {
+ if (newFocus == null || !newFocus.isShown()) return;
+ android.view.ViewParent p = newFocus.getParent();
+ boolean inside = false;
+ while (p != null) {
+ if (p == scroller) {
+ inside = true;
+ break;
+ }
+ p = p.getParent();
+ }
+ if (!inside) return;
+ android.graphics.Rect r =
+ new android.graphics.Rect(0, 0, newFocus.getWidth(), newFocus.getHeight() + a.dp(48));
+ scroller.requestChildRectangleOnScreen(newFocus, r, false);
+ } catch (Throwable ignored) {
+ }
+ };
+ a.root.getViewTreeObserver().addOnGlobalFocusChangeListener(focusFollow);
+ } catch (Throwable ignored) {
+ }
+ }
+
  void wireNavigation() {
  wireNavigation(0);
+ installFocusFollow();
  }
 
  void wireNavigation(int firstRow) {
