@@ -252,6 +252,8 @@ final class MobileShell {
  // Home tab state
  private Cms.Site currentSite;
  private String selectedCategoryId = "";
+ /** 1.9.446：分类 chip 创建顺序串左右（回退时丢了这条链）。 */
+ private View lastCategoryChip;
  private int currentPage = 1;
  private int totalPages = 1;
  private final List<Cms.Video> currentVideos = new ArrayList<>();
@@ -1617,6 +1619,7 @@ final class MobileShell {
  @Override
  public void run() {
  catRow.removeAllViews();
+ lastCategoryChip = null;
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
  addCategoryChip(catRow, c.name, c.id, this, fetchCategoryPage[0]);
@@ -3130,6 +3133,20 @@ final class MobileShell {
  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
  lp.rightMargin = a.dp(8);
  row.addView(chip, lp);
+ // 1.9.446：创建时即串左右链，遥控 → 能从「推荐」走到「电影」…
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ if (lastCategoryChip != null) {
+ if (lastCategoryChip.getId() == View.NO_ID)
+ lastCategoryChip.setId(View.generateViewId());
+ lastCategoryChip.setNextFocusRightId(chip.getId());
+ chip.setNextFocusLeftId(lastCategoryChip.getId());
+ } else {
+ chip.setNextFocusLeftId(chip.getId());
+ }
+ lastCategoryChip = chip;
+ } catch (Throwable ignored) {
+ }
  if (active) homeActiveCategoryChip = chip;
  }
 
