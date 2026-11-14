@@ -1985,6 +1985,16 @@ final class MobileShell {
  if (!pageFailed[0] && currentPage < totalPages) currentPage++;
  fetchCategoryPage[0].run();
  });
+ // 1.9.412：遥控场景下「滚动」不一定触发 onScrolled（焦点移动不走惯性滚动），
+ // 所以再加一条：焦点一旦落到「加载更多」就自动加载下一页，做到真正的动态加载。
+ loadMoreBtn.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused) return;
+ if (loadingPage[0] || pageFailed[0] || currentPage >= totalPages) return;
+ AppLog.i("Update", "home auto loadMore focus page=" + (currentPage + 1));
+ if (currentPage < totalPages) currentPage++;
+ fetchCategoryPage[0].run();
+ });
 
  // Auto-load next page when scrolling near bottom (matching iPhone infinite scroll)
  recycler.addOnScrollListener(
