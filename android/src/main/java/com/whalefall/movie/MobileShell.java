@@ -2585,6 +2585,27 @@ final class MobileShell {
  }
 
  void renderMobileFilterTags() {
+ // 1.9.449：重建前记住当前焦点标签/选项，重建后恢复（内容刷新不再导致焦点丢失）
+ final String keepTag;
+ final boolean keepOption;
+ {
+ String kt = null;
+ boolean ko = false;
+ try {
+ View f0 = a.getCurrentFocus();
+ if (f0 != null && f0.getTag() != null) {
+ String t0 = String.valueOf(f0.getTag());
+ if (t0.startsWith("home-filter-tag:")) kt = t0;
+ }
+ ko =
+ homeFilterOptionRow != null
+ && homeFilterOptionRow.getChildCount() > 0
+ && homeFilterOptionRow.isShown();
+ } catch (Throwable ignored) {
+ }
+ keepTag = kt;
+ keepOption = ko;
+ }
  if (homeFilterTagRow == null) return;
  homeFilterTagRow.removeAllViews();
  List<VideoFilters.Definition> defs = mobileFilterDefinitions();
@@ -2747,6 +2768,45 @@ final class MobileShell {
  if (homePendingTagFocus.isEmpty() && defs.size() > 0 && !mobileOptionsVisible()) {
  View first = homeFilterTagRow.getChildAt(0);
  if (first != null && a.isTvDevice()) first.requestFocus();
+ }
+ // 1.9.449：重建后恢复焦点（优先原维度标签，其次当前打开的选项）
+ try {
+ a.ui.post(
+ () -> {
+ try {
+ View target = null;
+ if (keepTag != null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && keepTag.equals(String.valueOf(c.getTag())) && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null && keepOption && homeFilterOptionRow != null) {
+ for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
+ View c = homeFilterOptionRow.getChildAt(i);
+ if (c != null && c.isFocusable() && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null) return;
+ target.setFocusable(true);
+ target.setFocusableInTouchMode(true);
+ boolean ok = target.requestFocus();
+ AppLog.i(
+ "FilterFocus",
+ "rebuild-restore tag="
+ + String.valueOf(target.getTag())
+ + " ok="
+ + ok);
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
  }
  }
 
