@@ -3168,16 +3168,33 @@ final class MobileShell {
  loadPage.run();
  // 1.9.425：切分类后把焦点还给同一个分类 chip，避免重画分类行导致焦点丢失/页面像被刷新
  final String newCat = catId;
+ final int newIdx = categoryChips.indexOf(chip);
  a.ui.post(
  () -> {
  try {
  if (a.root == null) return;
  View targetChip = a.root.findViewWithTag("home-cat:" + newCat);
+ // 1.9.433：tag 找不回时按序号在分类行内找回（避免焦点掉到右侧导航）
+ if (targetChip == null) {
+ View rowView = a.root.findViewWithTag("home-cat-row");
+ if (rowView instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) rowView;
+ int idx = Math.max(0, Math.min(newIdx, g.getChildCount() - 1));
+ for (int i = 0; i < g.getChildCount(); i++) {
+ View c = g.getChildAt(Math.min(g.getChildCount() - 1, idx));
+ if (c != null && c.isFocusable()) {
+ targetChip = c;
+ break;
+ }
+ }
+ }
+ }
  if (targetChip == null) return;
  targetChip.setFocusable(true);
  targetChip.setFocusableInTouchMode(true);
  boolean ok = targetChip.requestFocus();
- AppLog.i("TvNav", "category refocus=" + newCat + " ok=" + ok);
+ AppLog.i(
+ "TvNav", "category refocus=" + newCat + " idx=" + newIdx + " ok=" + ok);
  } catch (Throwable ignored) {
  }
  });
@@ -3194,6 +3211,24 @@ final class MobileShell {
  chip.setTag("home-cat:" + catId);
  categoryChips.add(chip);
  a.ensureOkClick(chip);
+ // 1.9.433：chip ↓ 直接聚焦影片首卡（不依赖 id 链接，避免重画后失效）
+ try {
+ chip.setOnKeyListener(
+ (v, code, event) -> {
+ if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+ View firstCard = a.root == null ? null : a.root.findViewWithTag("home-video:0");
+ AppLog.i("TvNav", "chip-down -> " + (firstCard == null ? "null" : "card"));
+ if (firstCard != null) {
+ firstCard.setFocusable(true);
+ firstCard.setFocusableInTouchMode(true);
+ if (firstCard.requestFocus()) return true;
+ }
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
  } catch (Throwable ignored) {
  }
  // 1.9.432：选中分类用实心强调色背景（原先只有焦点环，看不出选中态）
