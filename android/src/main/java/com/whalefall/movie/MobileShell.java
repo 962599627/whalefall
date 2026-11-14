@@ -1619,6 +1619,7 @@ final class MobileShell {
  catRow.removeAllViews();
  // 1.9.422：整行打 tag，供 Activity 层「↑ 必经过分类行」定位（chip 自身 tag 不可靠）
  catRow.setTag("home-cat-row");
+ wireCategoryHorizontal(catRow);
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
  addCategoryChip(catRow, c.name, c.id, this, fetchCategoryPage[0]);
@@ -1632,6 +1633,7 @@ final class MobileShell {
  () -> {
  try {
  wireCategoryFocusChain(catRowF);
+ wireCategoryHorizontal(catRowF);
  } catch (Throwable ignored) {
  }
  },
@@ -2935,6 +2937,47 @@ final class MobileShell {
  return true;
  }
  return false;
+ }
+
+ /** 1.9.426：分类行内部显式 ←→ 串链 + 焦点自动横向滚动，避免右键跳到右侧导航。 */
+ private void wireCategoryHorizontal(LinearLayout row) {
+ try {
+ if (row == null) return;
+ java.util.List<View> chips = new java.util.ArrayList<>();
+ for (int i = 0; i < row.getChildCount(); i++) {
+ View child = row.getChildAt(i);
+ if (child != null && child.isFocusable() && child.isShown()) chips.add(child);
+ }
+ if (chips.isEmpty()) return;
+ for (View c : chips) if (c.getId() == View.NO_ID) c.setId(View.generateViewId());
+ for (int i = 0; i < chips.size(); i++) {
+ View chip = chips.get(i);
+ View left = chips.get(Math.max(0, i - 1));
+ View right = chips.get(Math.min(chips.size() - 1, i + 1));
+ chip.setNextFocusLeftId(left.getId());
+ chip.setNextFocusRightId(right.getId());
+ }
+ final android.view.ViewParent scrollerOf = row.getParent();
+ for (final View chip : chips) {
+ if (chip.hasOnFocusChangeListener()) continue;
+ chip.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused) return;
+ try {
+ android.view.ViewParent sp = v.getParent();
+ while (sp != null && !(sp instanceof android.widget.HorizontalScrollView))
+ sp = sp.getParent();
+ if (sp instanceof android.widget.HorizontalScrollView) {
+ ((android.widget.HorizontalScrollView) sp)
+ .smoothScrollTo(Math.max(0, v.getLeft() - a.dp(24)), 0);
+ }
+ } catch (Throwable ignored) {
+ }
+ });
+ }
+ AppLog.i("TvNav", "category horizontal wired n=" + chips.size());
+ } catch (Throwable ignored) {
+ }
  }
 
  /** 1.9.405：分类条左右串链，并与首页卡片网格上下互连（遥控可达）。 */
