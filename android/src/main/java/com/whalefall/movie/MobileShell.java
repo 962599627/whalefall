@@ -2613,6 +2613,17 @@ final class MobileShell {
  MobileDetailScreen.bindTouchFeedback(chip);
  chip.setFocusable(true);
  chip.setFocusableInTouchMode(true);
+ // 1.9.416：手机/平板筛选标签补焦点环 + 焦点即展开选项
+ try {
+ TvNav.focusRing(a, chip, 999);
+ chip.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused) return;
+ showMobileFilterOptions(def);
+ AppLog.i("FilterFocus", "mobile tag focus=" + def.dimension);
+ });
+ } catch (Throwable ignored) {
+ }
  chip.setOnClickListener(v -> showMobileFilterOptions(def));
  tagWrap.addView(chip, new LinearLayout.LayoutParams(-2, -2));
  if (active || open) {
@@ -2740,6 +2751,11 @@ final class MobileShell {
  bg.setColor(active ? Skin.ACCENT_STRONG : 0x14ffffff);
  bg.setStroke(a.dp(1), active ? (0x66 << 24) | (Skin.ACCENT_STRONG & 0xffffff) : 0x1affffff);
  chip.setBackground(bg);
+ // 1.9.416：选项补焦点环，遥控移动可见
+ try {
+ TvNav.focusRing(a, chip, 999);
+ } catch (Throwable ignored) {
+ }
  MobileDetailScreen.bindTouchFeedback(chip);
  chip.setFocusable(true);
  chip.setFocusableInTouchMode(true);
