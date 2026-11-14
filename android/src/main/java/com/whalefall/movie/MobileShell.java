@@ -3196,6 +3196,18 @@ final class MobileShell {
  a.ensureOkClick(chip);
  } catch (Throwable ignored) {
  }
+ // 1.9.432：选中分类用实心强调色背景（原先只有焦点环，看不出选中态）
+ if (active) {
+ try {
+ android.graphics.drawable.GradientDrawable sel =
+ new android.graphics.drawable.GradientDrawable();
+ sel.setCornerRadius(a.dp(999));
+ sel.setColor(Skin.ACCENT_STRONG);
+ chip.setBackground(sel);
+ chip.setTextColor(MainActivity.DARK);
+ } catch (Throwable ignored) {
+ }
+ }
  if (active) homeActiveCategoryChip = chip;
  }
 
