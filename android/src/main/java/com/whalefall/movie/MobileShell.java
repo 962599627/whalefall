@@ -2667,6 +2667,15 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  lp.rightMargin = a.dp(homeFilterWide ? 14 : 12);
+ // 1.9.443：创建时即给足焦点能力（不依赖任何扫描/兜底）
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ chip.setClickable(true);
+ TvNav.focusRing(a, chip, 999);
+ } catch (Throwable ignored) {
+ }
  homeFilterTagRow.addView(tagWrap, lp);
  if (def.dimension.equals(homePendingTagFocus)) {
  chip.requestFocus();
@@ -2813,6 +2822,14 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, chipHeight);
  lp.rightMargin = gap;
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ chip.setClickable(true);
+ TvNav.focusRing(a, chip, 999);
+ } catch (Throwable ignored) {
+ }
  homeFilterOptionRow.addView(chip, lp);
  count++;
  if (count == 1) chip.requestFocus();
@@ -3092,6 +3109,14 @@ final class MobileShell {
  }
  if (liveHasFilters) handleMobileCategoryFilterTap();
  });
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ chip.setClickable(true);
+ chip.setTag("home-cat:" + catId);
+ } catch (Throwable ignored) {
+ }
  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
  lp.rightMargin = a.dp(8);
  row.addView(chip, lp);
