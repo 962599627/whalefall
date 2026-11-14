@@ -4213,7 +4213,41 @@ public final class MainActivity extends Activity {
  y.getLocationInWindow(py);
  return Integer.compare(px[0], py[0]);
  });
- return chips.isEmpty() ? null : chips.get(0);
+ if (!chips.isEmpty()) return chips.get(0);
+ // 1.9.423：tag 全都不可靠时用几何兜底——取「当前焦点上方、底边最接近」的可聚焦控件，
+ // 这一层通常就是分类行（推荐/电影/…）。日志打出候选数便于核对。
+ View focused = getCurrentFocus();
+ if (focused == null) return null;
+ int[] fv = new int[2];
+ focused.getLocationInWindow(fv);
+ int focusTop = fv[1];
+ View best = null;
+ int bestBottom = Integer.MIN_VALUE;
+ int candidates = 0;
+ java.util.ArrayDeque<View> q2 = new java.util.ArrayDeque<>();
+ q2.push(root);
+ while (!q2.isEmpty()) {
+ View v = q2.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q2.push(g.getChildAt(i));
+ }
+ if (v == focused || !v.isFocusable() || !v.isShown()) continue;
+ String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
+ if (tag.startsWith("home-video:") || tag.startsWith("home-tonight-pick:")) continue;
+ int[] pv = new int[2];
+ v.getLocationInWindow(pv);
+ int bottom = pv[1] + v.getHeight();
+ if (bottom <= focusTop + a.dp(4)) {
+ candidates++;
+ if (bottom > bestBottom) {
+ bestBottom = bottom;
+ best = v;
+ }
+ }
+ }
+ AppLog.i("TvNav", "geo-chip candidates=" + candidates + " best=" + (best == null ? "null" : best.getTag()));
+ return best;
  } catch (Throwable ignored) {
  return null;
  }
