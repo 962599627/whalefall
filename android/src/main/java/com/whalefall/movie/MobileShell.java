@@ -3136,6 +3136,8 @@ final class MobileShell {
  // 1.9.446：创建时即串左右链，遥控 → 能从「推荐」走到「电影」…
  try {
  if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ // 1.9.447：分类 chip 创建时即加焦点环（否则焦点移上去没有视觉反馈，只有 OK 后变色）
+ TvNav.focusRing(a, chip, 999);
  if (lastCategoryChip != null) {
  if (lastCategoryChip.getId() == View.NO_ID)
  lastCategoryChip.setId(View.generateViewId());
