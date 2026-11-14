@@ -3233,13 +3233,30 @@ final class MobileShell {
  }
  // 1.9.432：选中分类用实心强调色背景（原先只有焦点环，看不出选中态）
  if (active) {
+ // 1.9.434：选中态用不透明强调色 + 白色描边 + 加粗，且失焦后重新套用
+ // （focusRing 失焦时会还原背景，导致「看不出选中了哪个」）
+ try {
+ chip.setTypeface(null, Typeface.BOLD);
+ chip.setTextColor(MainActivity.DARK);
+ chip.setTag(chip.getTag() == null ? "home-cat:sel" : chip.getTag() + "|sel");
+ final Runnable applySel =
+ () -> {
  try {
  android.graphics.drawable.GradientDrawable sel =
  new android.graphics.drawable.GradientDrawable();
  sel.setCornerRadius(a.dp(999));
  sel.setColor(Skin.ACCENT_STRONG);
+ sel.setStroke(a.dp(2), 0xffffffff);
  chip.setBackground(sel);
  chip.setTextColor(MainActivity.DARK);
+ } catch (Throwable ignored) {
+ }
+ };
+ applySel.run();
+ chip.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused) v.post(applySel);
+ });
  } catch (Throwable ignored) {
  }
  }
