@@ -4178,6 +4178,35 @@ public final class MainActivity extends Activity {
  }
  }
 
+ /** 1.9.419：找首页分类行（tag home-cat:*）里最左的可聚焦 chip。 */
+ private View findHomeCategoryChip() {
+ try {
+ if (root == null) return null;
+ java.util.List<View> chips = new java.util.ArrayList<>();
+ java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+ q.push(root);
+ while (!q.isEmpty() && chips.size() < 40) {
+ View v = q.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
+ }
+ String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
+ if (tag.startsWith("home-cat:") && v.isFocusable() && v.isShown()) chips.add(v);
+ }
+ chips.sort(
+ (x, y) -> {
+ int[] px = new int[2], py = new int[2];
+ x.getLocationInWindow(px);
+ y.getLocationInWindow(py);
+ return Integer.compare(px[0], py[0]);
+ });
+ return chips.isEmpty() ? null : chips.get(0);
+ } catch (Throwable ignored) {
+ return null;
+ }
+ }
+
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
@@ -4309,6 +4338,22 @@ public final class MainActivity extends Activity {
  }
  }
  if (liveKey(event)) return true;
+ // 1.9.419：首页遥控 ↑ 必须经过分类行（筛选标签所在行）。
+ // 这一层比 View.onKeyListener 更早，之前放在卡片上的拦截根本收不到按键。
+ if (event.getAction() == KeyEvent.ACTION_DOWN
+ && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
+ && (isTvDevice() || keyFocusMode || remoteFocusMode)) {
+ View f = getCurrentFocus();
+ String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
+ View chip = findHomeCategoryChip();
+ if (chip != null) {
+ AppLog.i("TvNav", "activity-up from=" + ftag + " -> category=" + chip.getTag());
+ chip.requestFocus();
+ return true;
+ }
+ }
+ }
  // 1.9.54：TV 二级页（详情/播放除外）按键诊断 + 无焦点时强制落焦点，避免 DPAD/OK 无效
  if ((isTvDevice() || keyFocusMode || remoteFocusMode)
  && current != null
