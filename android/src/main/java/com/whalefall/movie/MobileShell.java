@@ -2684,6 +2684,16 @@ final class MobileShell {
  }
  if (!selectedFilters.isEmpty()) {
  TextView clear = a.text("清除", 11, Skin.TEXT_TERTIARY_T);
+ // 1.9.445：标签行「清除」也要可聚焦（遥控原来选不到）
+ try {
+ clear.setFocusable(true);
+ clear.setFocusableInTouchMode(true);
+ clear.setClickable(true);
+ clear.setTag("home-filter-clear:tags");
+ if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
+ TvNav.focusRing(a, clear, 999);
+ } catch (Throwable ignored) {
+ }
  clear.setPadding(a.dp(4), 0, a.dp(4), 0);
  clear.setMinHeight(a.dp(tagHeight));
  clear.setGravity(Gravity.CENTER);
@@ -3789,6 +3799,16 @@ final class MobileShell {
  }
  if (!cachedSearchSourceFilter.isEmpty()) {
  TextView clear = a.text("清除", 12, Skin.ACCENT_STRONG);
+ // 1.9.445：选项区「清除」同样补焦点
+ try {
+ clear.setFocusable(true);
+ clear.setFocusableInTouchMode(true);
+ clear.setClickable(true);
+ clear.setTag("home-filter-clear:options");
+ if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
+ TvNav.focusRing(a, clear, 999);
+ } catch (Throwable ignored) {
+ }
  clear.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
  MobileDetailScreen.bindTouchFeedback(clear);
  clear.setFocusable(true);
