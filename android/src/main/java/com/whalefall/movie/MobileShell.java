@@ -2732,6 +2732,46 @@ final class MobileShell {
  View first = homeFilterTagRow.getChildAt(0);
  if (first != null && a.isTvDevice()) first.requestFocus();
  }
+
+ // 1.9.440：筛选标签重建后恢复焦点（否则焦点掉到右侧导航「主页」）
+ try {
+ a.ui.post(
+ () -> {
+ try {
+ if (homeFilterTagRow == null) return;
+ View target = null;
+ if (!homeOpenTagDim.isEmpty()) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null
+ && String.valueOf(c.getTag()).equals("home-filter-tag:" + homeOpenTagDim)
+ && c.isShown()
+ && c.isFocusable()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && c.isShown() && c.isFocusable()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null) return;
+ target.setFocusable(true);
+ target.setFocusableInTouchMode(true);
+ if (target.requestFocus()) {
+ AppLog.i("FilterFocus", "restore focus tag=" + String.valueOf(target.getTag()));
+ }
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
+ }
  }
 
  private boolean mobileOptionsVisible() {
