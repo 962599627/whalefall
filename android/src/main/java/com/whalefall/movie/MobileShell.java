@@ -2985,6 +2985,29 @@ final class MobileShell {
  });
  }
  AppLog.i("TvNav", "category horizontal wired n=" + chips.size());
+ // 1.9.431：分类行渲染晚于影片卡，这里反向把「卡片 ↑ / chip ↓」补接上（按 tag 精确对接）
+ a.ui.post(
+ () -> {
+ try {
+ if (a.root == null) return;
+ int linked = 0;
+ for (int i = 0; i < chips.size(); i++) {
+ View chip = chips.get(i);
+ View card = a.root.findViewWithTag("home-video:" + i);
+ if (card == null) {
+ card = a.root.findViewWithTag("home-video:" + (i * homeCols));
+ }
+ if (card == null) continue;
+ if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setNextFocusDownId(card.getId());
+ card.setNextFocusUpId(chip.getId());
+ linked++;
+ }
+ AppLog.i("TvNav", "chip<->card linked=" + linked);
+ } catch (Throwable ignored) {
+ }
+ });
  } catch (Throwable ignored) {
  }
  }
