@@ -4263,10 +4263,31 @@ public final class MainActivity extends Activity {
  View f = getCurrentFocus();
  String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
  if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
- View chip = findHomeCategoryChip();
- AppLog.i("TvNav", "early-up from=" + ftag + " chip=" + (chip == null ? "null" : chip.getTag()));
+ final View chip = findHomeCategoryChip();
+ AppLog.i(
+ "TvNav",
+ "early-up from=" + ftag + " chip=" + (chip == null ? "null" : String.valueOf(chip.getTag()))
+ + " focusable=" + (chip != null && chip.isFocusable())
+ + " shown=" + (chip != null && chip.isShown()));
  if (chip != null) {
- chip.requestFocus();
+ try {
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ } catch (Throwable ignored) {
+ }
+ boolean ok = chip.requestFocus();
+ AppLog.i("TvNav", "early-up focus-result=" + ok);
+ if (ok) return true;
+ // 1.9.424：requestFocus 失败（父容器/触摸模式阻挡）时下一帧重试一次
+ chip.post(
+ () -> {
+ try {
+ if (chip.requestFocus()) {
+ AppLog.i("TvNav", "early-up focus-retry=ok");
+ }
+ } catch (Throwable ignored) {
+ }
+ });
  return true;
  }
  }
