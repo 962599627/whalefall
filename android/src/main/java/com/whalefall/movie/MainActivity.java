@@ -4238,7 +4238,7 @@ public final class MainActivity extends Activity {
  int[] pv = new int[2];
  v.getLocationInWindow(pv);
  int bottom = pv[1] + v.getHeight();
- if (bottom <= focusTop + a.dp(4)) {
+ if (bottom <= focusTop + dp(4)) {
  candidates++;
  if (bottom > bestBottom) {
  bestBottom = bottom;
