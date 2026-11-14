@@ -590,6 +590,22 @@ final class UpdateManager {
  pm.getPackageArchiveInfo(
  file.getAbsolutePath(), flags | PackageManager.GET_META_DATA);
  PackageInfo current = pm.getPackageInfo(c.getPackageName(), flags);
+ AppLog.i(
+ "Update",
+ "verify apk next="
+ + (next == null ? "null" : next.versionName + "/" + next.versionCode)
+ + " feed="
+ + r.version
+ + "/"
+ + r.code
+ + " installed="
+ + current.versionCode
+ + " apkMinSdk="
+ + (next == null || next.applicationInfo == null
+ ? "?"
+ : next.applicationInfo.minSdkVersion)
+ + " feedMinSdk="
+ + r.minSdk);
  if (next == null
  || !c.getPackageName().equals(next.packageName)
  || next.versionCode != r.code
