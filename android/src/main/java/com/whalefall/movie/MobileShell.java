@@ -254,6 +254,8 @@ final class MobileShell {
  private String selectedCategoryId = "";
  /** 1.9.446：分类 chip 创建顺序串左右（回退时丢了这条链）。 */
  private View lastCategoryChip;
+ /** 1.9.450：筛选标签签名，内容刷新时签名不变则跳过重建（只刷下面内容）。 */
+ private String filterTagSig = "";
  private int currentPage = 1;
  private int totalPages = 1;
  private final List<Cms.Video> currentVideos = new ArrayList<>();
@@ -2625,7 +2627,33 @@ final class MobileShell {
  lastMobileFilterDefs = defs;
  lastMobileFilterDefsSite = currentSite == null ? "" : currentSite.key;
  }
- if (defs == null || defs.isEmpty()) {
+ // 1.9.450：只刷新筛选下面——标签签名（维度+选中值+展开维度）没变就不重建标签行，
+ // 这样内容刷新不会销毁标签 View，焦点不会被带走。
+ try {
+ if (defs != null && !defs.isEmpty()) {
+ StringBuilder sig = new StringBuilder();
+ for (VideoFilters.Definition d0 : defs) {
+ sig.append(d0.dimension)
+ .append('=')
+ .append(String.valueOf(selectedFilters.get(d0.dimension)))
+ .append(';');
+ }
+ sig.append("open=").append(homeOpenTagDim);
+ String sigs = sig.toString();
+ boolean panelShown =
+ homeFilterPanel != null && homeFilterPanel.getVisibility() == View.VISIBLE;
+ if (sigs.equals(filterTagSig)
+ && panelShown
+ && homeFilterTagRow != null
+ && homeFilterTagRow.getChildCount() > 0) {
+ AppLog.i("FilterFocus", "tags skip rebuild sig=+keep-focus");
+ return;
+ }
+ filterTagSig = sigs;
+ }
+ } catch (Throwable ignored) {
+ }
+ if (defs == null || defs.isEmpty()) { if (defs == null || defs.isEmpty()) {
  AppLog.i("Filter", "tags empty panelKeep=true");
  return;
  }
