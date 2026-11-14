@@ -4210,6 +4210,21 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
+ // 1.9.420：最高优先级拦截——首页遥控 ↑ 必须先经过分类行。
+ // 之前放在后续分支里会被 homeKeys/空间导航等逻辑先消费，导致拦截收不到。
+ if (event.getAction() == KeyEvent.ACTION_DOWN
+ && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) {
+ View f = getCurrentFocus();
+ String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
+ View chip = findHomeCategoryChip();
+ AppLog.i("TvNav", "early-up from=" + ftag + " chip=" + (chip == null ? "null" : chip.getTag()));
+ if (chip != null) {
+ chip.requestFocus();
+ return true;
+ }
+ }
+ }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）
  try {
  if (miniMode
@@ -4338,22 +4353,6 @@ public final class MainActivity extends Activity {
  }
  }
  if (liveKey(event)) return true;
- // 1.9.419：首页遥控 ↑ 必须经过分类行（筛选标签所在行）。
- // 这一层比 View.onKeyListener 更早，之前放在卡片上的拦截根本收不到按键。
- if (event.getAction() == KeyEvent.ACTION_DOWN
- && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
- && (isTvDevice() || keyFocusMode || remoteFocusMode)) {
- View f = getCurrentFocus();
- String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
- if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
- View chip = findHomeCategoryChip();
- if (chip != null) {
- AppLog.i("TvNav", "activity-up from=" + ftag + " -> category=" + chip.getTag());
- chip.requestFocus();
- return true;
- }
- }
- }
  // 1.9.54：TV 二级页（详情/播放除外）按键诊断 + 无焦点时强制落焦点，避免 DPAD/OK 无效
  if ((isTvDevice() || keyFocusMode || remoteFocusMode)
  && current != null
