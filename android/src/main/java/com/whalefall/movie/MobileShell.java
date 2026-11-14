@@ -3212,7 +3212,6 @@ final class MobileShell {
  });
  return;
  }
- if (liveHasFilters) handleMobileCategoryFilterTap();
  });
  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
  lp.rightMargin = a.dp(8);
