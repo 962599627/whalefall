@@ -4277,9 +4277,6 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
-
- }
- }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）
  try {
  if (miniMode
