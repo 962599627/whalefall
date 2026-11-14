@@ -2645,10 +2645,11 @@ final class MobileShell {
  // 1.9.416：手机/平板筛选标签补焦点环 + 焦点即展开选项
  try {
  TvNav.focusRing(a, chip, 999);
+ // 1.9.421：只保留焦点环；不再「一聚焦就展开下拉」，否则焦点被吸进筛选层，
+ // 分类行 ↓ 无法回到影片网格（真机反馈：下面都下不去了）。展开交给点击/OK。
  chip.setOnFocusChangeListener(
  (v, focused) -> {
  if (!focused) return;
- showMobileFilterOptions(def);
  AppLog.i("FilterFocus", "mobile tag focus=" + def.dimension);
  });
  } catch (Throwable ignored) {
