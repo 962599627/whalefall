@@ -3091,6 +3091,21 @@ final class MobileShell {
  currentPage = 1;
  refreshChips.run();
  loadPage.run();
+ // 1.9.425：切分类后把焦点还给同一个分类 chip，避免重画分类行导致焦点丢失/页面像被刷新
+ final String newCat = catId;
+ a.ui.post(
+ () -> {
+ try {
+ if (a.root == null) return;
+ View chip = a.root.findViewWithTag("home-cat:" + newCat);
+ if (chip == null) return;
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ boolean ok = chip.requestFocus();
+ AppLog.i("TvNav", "category refocus=" + newCat + " ok=" + ok);
+ } catch (Throwable ignored) {
+ }
+ });
  return;
  }
  if (liveHasFilters) handleMobileCategoryFilterTap();
