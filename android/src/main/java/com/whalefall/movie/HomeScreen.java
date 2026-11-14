@@ -1340,6 +1340,19 @@ final class HomeScreen {
  final String dimKeyF = dimKey;
  final VideoFilters.Definition defF = def;
  chip.setOnClickListener(v -> openFilterFor(defF));
+ // 1.9.413：焦点落到筛选标签即展开下方选项行（全部/热度/最新/评分），
+ // 否则选项行是 GONE，遥控 ↓ 没有可聚焦目标，只能靠点一下才跳下去。
+ try {
+ chip.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused) return;
+ android.view.ViewParent parent = v.getParent();
+ while (parent != null && parent != a.filterTagRow) parent = parent.getParent();
+ showFilterOptions(defF);
+ AppLog.i("FilterFocus", "chip-focus expand dim=" + dimKeyF);
+ });
+ } catch (Throwable ignored) {
+ }
  // 1.9.165：每次重渲染只保留这一个 click/key 监听，OK/RIGHT/DOWN 都强制重建 L3
  chip.setClickable(true);
  chip.setOnKeyListener(
