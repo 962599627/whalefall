@@ -2677,6 +2677,26 @@ final class MobileShell {
  chip.setFocusableInTouchMode(true);
  chip.setClickable(true);
  TvNav.focusRing(a, chip, 999);
+ // 1.9.448：标签按 ↓ 直接进下拉选项（原来下不去）
+ final String dimKey = def.dimension;
+ chip.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ if (homeFilterOptionRow == null) return false;
+ for (int oi = 0; oi < homeFilterOptionRow.getChildCount(); oi++) {
+ View opt = homeFilterOptionRow.getChildAt(oi);
+ if (opt != null && opt.isFocusable() && opt.isShown()) {
+ opt.setFocusableInTouchMode(true);
+ if (opt.requestFocus()) {
+ AppLog.i("FilterFocus", "tag-down -> option dim=" + dimKey);
+ return true;
+ }
+ break;
+ }
+ }
+ return false;
+ });
  } catch (Throwable ignored) {
  }
  homeFilterTagRow.addView(tagWrap, lp);
@@ -2841,6 +2861,25 @@ final class MobileShell {
  chip.setFocusableInTouchMode(true);
  chip.setClickable(true);
  TvNav.focusRing(a, chip, 999);
+ // 1.9.448：选项按 ↑ 回到对应标签
+ chip.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+ if (homeFilterTagRow == null) return false;
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View tag = homeFilterTagRow.getChildAt(ti);
+ if (tag != null
+ && tag.isShown()
+ && tag.isFocusable()
+ && String.valueOf(tag.getTag()).equals("home-filter-tag:" + def.dimension)) {
+ tag.setFocusableInTouchMode(true);
+ if (tag.requestFocus()) return true;
+ break;
+ }
+ }
+ return false;
+ });
  } catch (Throwable ignored) {
  }
  homeFilterOptionRow.addView(chip, lp);
