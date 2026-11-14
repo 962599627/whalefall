@@ -320,6 +320,27 @@ final class LanRemoteServer implements Closeable {
  }
  // 其它键（媒体键等）交给 Activity 快捷键
  }
+ // 1.9.436：模拟遥控 OK 键直接点击当前焦点。
+ // 注入键不会触发 ViewRoot 默认点击；原先依赖 dispatchKeyEvent 的返回值，
+ // 一旦被判为 handled 就什么也不会发生（真机表现：触摸能选、遥控选不了）。
+ if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+ || keyCode == KeyEvent.KEYCODE_ENTER
+ || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+ View focused = activity.getCurrentFocus();
+ if (focused != null) {
+ String tag = focused.getTag() == null ? "null" : String.valueOf(focused.getTag());
+ AppLog.i("Remote", "ok-click tag=" + tag);
+ activity.dispatchKeyEvent(
+ new android.view.KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
+ activity.dispatchKeyEvent(
+ new android.view.KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
+ if (!focused.isClickable()) {
+ focused.setClickable(true);
+ }
+ focused.performClick();
+ return;
+ }
+ }
  if (keyCode == KeyEvent.KEYCODE_BACK) {
  activity.onBackPressed();
  return;
