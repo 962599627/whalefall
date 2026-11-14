@@ -3162,6 +3162,7 @@ final class MobileShell {
  if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
  chip.setTag("home-cat:" + catId);
  categoryChips.add(chip);
+ a.ensureOkClick(chip);
  } catch (Throwable ignored) {
  }
  if (active) homeActiveCategoryChip = chip;
@@ -3355,7 +3356,14 @@ final class MobileShell {
  if (lastRow && homeLoadMoreRef != null && homeLoadMoreRef.getId() != View.NO_ID) {
  for (View card : cells) card.setNextFocusDownId(homeLoadMoreRef.getId());
  }
- AppLog.i("TvNav", "row focus row=" + rowIndex + " cells=" + cells.size());
+ StringBuilder diag = new StringBuilder();
+ for (View c : cells) {
+ android.widget.TextView tv = c.findViewWithTag("video-title");
+ if (tv != null && tv.getText() != null) diag.append(tv.getText()).append('|');
+ }
+ AppLog.i(
+ "TvNav",
+ "row focus row=" + rowIndex + " cells=" + cells.size() + " titles=[" + diag + "]");
  } catch (Throwable ignored) {
  }
  }

@@ -171,6 +171,27 @@ public final class MainActivity extends Activity {
  * 保证不会停在「黑屏、页面被隐藏、mini/expanded 状态悬挂」的状态。
  */
  /** 1.9.403：移动端控件可遥控聚焦化（三端都要能用遥控，触摸不受影响）。 */
+ /** 1.9.428：统一按下保险——DPAD_CENTER/ENTER 一律触发 performClick，避免「能聚焦按 OK 没反应」。 */
+ void ensureOkClick(final View v) {
+ if (v == null) return;
+ try {
+ v.setClickable(true);
+ v.setOnKeyListener(
+ (view, keyCode, event) -> {
+ if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+ if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+ || keyCode == KeyEvent.KEYCODE_ENTER
+ || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+ AppLog.i("TvNav", "ok-insurance click tag=" + String.valueOf(view.getTag()));
+ view.performClick();
+ return true;
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
+ }
+
  void focusableForRemote(View v) {
  focusableForRemote(v, 12);
  }
@@ -4256,40 +4277,7 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
- // 1.9.420：最高优先级拦截——首页遥控 ↑ 必须先经过分类行。
- // 之前放在后续分支里会被 homeKeys/空间导航等逻辑先消费，导致拦截收不到。
- if (event.getAction() == KeyEvent.ACTION_DOWN
- && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) {
- View f = getCurrentFocus();
- String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
- if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
- final View chip = findHomeCategoryChip();
- AppLog.i(
- "TvNav",
- "early-up from=" + ftag + " chip=" + (chip == null ? "null" : String.valueOf(chip.getTag()))
- + " focusable=" + (chip != null && chip.isFocusable())
- + " shown=" + (chip != null && chip.isShown()));
- if (chip != null) {
- try {
- chip.setFocusable(true);
- chip.setFocusableInTouchMode(true);
- } catch (Throwable ignored) {
- }
- boolean ok = chip.requestFocus();
- AppLog.i("TvNav", "early-up focus-result=" + ok);
- if (ok) return true;
- // 1.9.424：requestFocus 失败（父容器/触摸模式阻挡）时下一帧重试一次
- chip.post(
- () -> {
- try {
- if (chip.requestFocus()) {
- AppLog.i("TvNav", "early-up focus-retry=ok");
- }
- } catch (Throwable ignored) {
- }
- });
- return true;
- }
+
  }
  }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）

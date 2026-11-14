@@ -1554,6 +1554,7 @@ final class MobileDetailScreen {
  cell.setBackground(cellBg);
  bindTouchFeedback(cell);
  a.focusableForRemote(cell, 14);
+ a.ensureOkClick(cell);
  cell.setOnClickListener(
  v -> {
  a.resumeAt = 0;
