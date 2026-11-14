@@ -2681,6 +2681,15 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  lp.rightMargin = a.dp(homeFilterWide ? 14 : 12);
+ // 1.9.441：创建时直接给足焦点能力（不等扫描/兜底）
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ chip.setClickable(true);
+ TvNav.focusRing(a, chip, 999);
+ } catch (Throwable ignored) {
+ }
  homeFilterTagRow.addView(tagWrap, lp);
  if (def.dimension.equals(homePendingTagFocus)) {
  chip.requestFocus();
@@ -2887,6 +2896,14 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, chipHeight);
  lp.rightMargin = gap;
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ chip.setFocusable(true);
+ chip.setFocusableInTouchMode(true);
+ chip.setClickable(true);
+ TvNav.focusRing(a, chip, 999);
+ } catch (Throwable ignored) {
+ }
  homeFilterOptionRow.addView(chip, lp);
  // 1.9.439：选项行内左右串链 + 首项回到标签（物理遥控可达）
  try {
