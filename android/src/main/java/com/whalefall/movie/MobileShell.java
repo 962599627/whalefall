@@ -3097,11 +3097,11 @@ final class MobileShell {
  () -> {
  try {
  if (a.root == null) return;
- View chip = a.root.findViewWithTag("home-cat:" + newCat);
- if (chip == null) return;
- chip.setFocusable(true);
- chip.setFocusableInTouchMode(true);
- boolean ok = chip.requestFocus();
+ View targetChip = a.root.findViewWithTag("home-cat:" + newCat);
+ if (targetChip == null) return;
+ targetChip.setFocusable(true);
+ targetChip.setFocusableInTouchMode(true);
+ boolean ok = targetChip.requestFocus();
  AppLog.i("TvNav", "category refocus=" + newCat + " ok=" + ok);
  } catch (Throwable ignored) {
  }
