@@ -168,9 +168,10 @@ final class CatalogScreen {
  a, s, cat, title,
  page - 1, search)),
  false)));
- if (page < list.pageCount)
- a.addButton(
- paging,
+ if (page < list.pageCount) {
+ // 1.9.410：TV 片库触底不生效 → 焦点落到「下一页」即自动加载，无需再按 OK；
+ // 同时保留点击行为（触摸/鼠标仍可用），并把焦点交给新一页第一张卡片。
+ final android.widget.Button nextPage =
  a.button(
  "下一页",
  "next",
@@ -181,7 +182,19 @@ final class CatalogScreen {
  videos(
  a, s, cat, title,
  page + 1, search)),
- false)));
+ false));
+ a.addButton(paging, nextPage);
+ try {
+ nextPage.setOnFocusChangeListener(
+ (v, focused) -> {
+ if (!focused || v.getTag() == null) return;
+ v.setTag(null); // 防抖：一次会话只自动翻一次
+ AppLog.i("TvNav", "catalog auto-load page=" + (page + 1));
+ v.performClick();
+ });
+ } catch (Throwable ignored) {
+ }
+ }
  a.body.addView(paging);
  a.restore(a.current);
  });
