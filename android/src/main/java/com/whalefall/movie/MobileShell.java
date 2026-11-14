@@ -2957,9 +2957,7 @@ final class MobileShell {
  chip.setNextFocusLeftId(left.getId());
  chip.setNextFocusRightId(right.getId());
  }
- final android.view.ViewParent scrollerOf = row.getParent();
  for (final View chip : chips) {
- if (chip.hasOnFocusChangeListener()) continue;
  chip.setOnFocusChangeListener(
  (v, focused) -> {
  if (!focused) return;
