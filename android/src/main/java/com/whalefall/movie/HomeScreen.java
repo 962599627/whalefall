@@ -1346,8 +1346,6 @@ final class HomeScreen {
  chip.setOnFocusChangeListener(
  (v, focused) -> {
  if (!focused) return;
- android.view.ViewParent parent = v.getParent();
- while (parent != null && parent != a.filterTagRow) parent = parent.getParent();
  showFilterOptions(defF);
  AppLog.i("FilterFocus", "chip-focus expand dim=" + dimKeyF);
  });
