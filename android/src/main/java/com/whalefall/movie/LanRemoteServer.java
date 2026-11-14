@@ -345,12 +345,45 @@ final class LanRemoteServer implements Closeable {
  activity.onBackPressed();
  return;
  }
+ final View beforeFocus = activity.getCurrentFocus();
  boolean handled =
  activity.dispatchKeyEvent(
  new android.view.KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
  activity.dispatchKeyEvent(
  new android.view.KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
- if (handled) return;
+ // 1.9.437：注入键不会触发系统默认焦点导航。这里用「焦点是否真的变了」判断，
+ // 没变就按方向做几何搜索兜底，否则用户会觉得上下左右失灵（分类标签进不去）。
+ if (handled) {
+ boolean isDir =
+ keyCode == KeyEvent.KEYCODE_DPAD_UP
+ || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+ || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+ || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+ View after = activity.getCurrentFocus();
+ if (!isDir || (after != null && after != beforeFocus)) return;
+ }
+ if (keyCode == KeyEvent.KEYCODE_DPAD_UP
+ || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+ || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+ || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+ int dir = -1;
+ if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) dir = View.FOCUS_LEFT;
+ else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) dir = View.FOCUS_RIGHT;
+ else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) dir = View.FOCUS_UP;
+ else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) dir = View.FOCUS_DOWN;
+ if (dir >= 0 && directionalFallback(activity, dir)) {
+ AppLog.i(
+ "Remote",
+ "dir-fallback key="
+ + KeyEvent.keyCodeToString(keyCode)
+ + " focus="
+ + String.valueOf(
+ activity.getCurrentFocus() == null
+ ? "null"
+ : activity.getCurrentFocus().getTag()));
+ return;
+ }
+ }
  // 2) 手动焦点导航（真实遥控由 ViewRoot 完成，注入键不会触发）
  if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
  || keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -704,6 +737,77 @@ final class LanRemoteServer implements Closeable {
  requests.shutdownNow();
  synchronized (queue) {
  queue.clear();
+ }
+ }
+
+ /** 1.9.437：按方向在所有可聚焦元素中做几何搜索（注入键的焦点导航兜底）。 */
+ private static boolean directionalFallback(android.app.Activity activity, int dir) {
+ try {
+ View focused = activity.getCurrentFocus();
+ android.view.ViewGroup rootView =
+ activity.findViewById(android.R.id.content) instanceof android.view.ViewGroup
+ ? (android.view.ViewGroup) activity.findViewById(android.R.id.content)
+ : null;
+ if (rootView == null) return false;
+ java.util.List<View> all = new java.util.ArrayList<>();
+ java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+ q.push(rootView);
+ while (!q.isEmpty() && all.size() < 600) {
+ View v = q.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
+ }
+ if (v != focused && v.isFocusable() && v.isShown() && v.getWidth() > 0) all.add(v);
+ }
+ if (all.isEmpty()) return false;
+ android.graphics.Rect fr = new android.graphics.Rect();
+ if (focused != null) focused.getGlobalVisibleRect(fr);
+ View best = null;
+ double bestScore = Double.MAX_VALUE;
+ for (View c : all) {
+ android.graphics.Rect cr = new android.graphics.Rect();
+ if (!c.getGlobalVisibleRect(cr) || cr.isEmpty()) continue;
+ int dx = cr.centerX() - (focused == null ? fr.centerX() : cr.centerX());
+ int dy = cr.centerY() - (focused == null ? fr.centerY() : cr.centerY());
+ boolean ok = false;
+ double primary = 0, secondary = 0;
+ switch (dir) {
+ case View.FOCUS_UP:
+ ok = cr.bottom <= fr.top + 8;
+ primary = dy * -1;
+ secondary = Math.abs(dx);
+ break;
+ case View.FOCUS_DOWN:
+ ok = cr.top >= fr.bottom - 8;
+ primary = dy;
+ secondary = Math.abs(dx);
+ break;
+ case View.FOCUS_LEFT:
+ ok = cr.right <= fr.left + 8;
+ primary = -dx;
+ secondary = Math.abs(dy);
+ break;
+ case View.FOCUS_RIGHT:
+ ok = cr.left >= fr.right - 8;
+ primary = dx;
+ secondary = Math.abs(dy);
+ break;
+ default:
+ break;
+ }
+ if (!ok || primary <= 0) continue;
+ double score = primary + secondary * 3.0;
+ if (score < bestScore) {
+ bestScore = score;
+ best = c;
+ }
+ }
+ if (best == null) return false;
+ best.requestFocus();
+ return best.isFocused();
+ } catch (Throwable ignored) {
+ return false;
  }
  }
 }
