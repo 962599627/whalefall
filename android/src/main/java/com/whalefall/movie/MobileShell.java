@@ -1617,6 +1617,8 @@ final class MobileShell {
  @Override
  public void run() {
  catRow.removeAllViews();
+ // 1.9.422：整行打 tag，供 Activity 层「↑ 必经过分类行」定位（chip 自身 tag 不可靠）
+ catRow.setTag("home-cat-row");
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
  addCategoryChip(catRow, c.name, c.id, this, fetchCategoryPage[0]);

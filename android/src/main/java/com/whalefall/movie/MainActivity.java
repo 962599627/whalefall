@@ -4182,6 +4182,18 @@ public final class MainActivity extends Activity {
  private View findHomeCategoryChip() {
  try {
  if (root == null) return null;
+ // 1.9.422：优先用整行容器的 tag 定位，避免 chip 自身 tag 缺失导致找不到
+ View row = root.findViewWithTag("home-cat-row");
+ if (row instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) row;
+ for (int i = 0; i < g.getChildCount(); i++) {
+ View child = g.getChildAt(i);
+ if (child != null && child.isFocusable() && child.isShown()) {
+ AppLog.i("TvNav", "findHomeCategoryChip via row idx=" + i);
+ return child;
+ }
+ }
+ }
  java.util.List<View> chips = new java.util.ArrayList<>();
  java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
  q.push(root);
