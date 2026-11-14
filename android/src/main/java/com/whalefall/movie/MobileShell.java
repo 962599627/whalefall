@@ -3158,7 +3158,19 @@ final class MobileShell {
  hideCloudConfigInline();
  // 1.9.35：第一次点分类只切换/加载，不弹面板；第二次同分类展开 L2+L3；第三次收起
  boolean liveHasFilters = hasMobileFiltersFor(catId);
- if (!catId.equals(selectedCategoryId)) {
+ // 1.9.435：分类切换与筛选展开的 OK 冲突修复。
+ // 推荐 catId="" 与初始 selectedCategoryId="" 相等，原来会被误判成「同分类→展开筛选」。
+ boolean isRecommended = catId == null || catId.isEmpty();
+ if (!isRecommended && catId.equals(selectedCategoryId)) {
+ if (liveHasFilters) handleMobileCategoryFilterTap();
+ return;
+ }
+ if (isRecommended && catId.equals(selectedCategoryId) && !selectedFilters.isEmpty()) {
+ // 推荐已选中且有筛选时，OK 用于收起/展开筛选
+ if (liveHasFilters) handleMobileCategoryFilterTap();
+ return;
+ }
+ {
  AppLog.i("Filter", "tap state=select category=" + catId);
  collapseMobileFilterUi();
  selectedCategoryId = catId;
@@ -3217,6 +3229,9 @@ final class MobileShell {
  (v, code, event) -> {
  if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
  if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+ boolean panelOpen =
+ homeFilterPanel != null && homeFilterPanel.getVisibility() == View.VISIBLE;
+ if (panelOpen) return false; // 筛选面板展开时让默认逻辑进入筛选标签
  View firstCard = a.root == null ? null : a.root.findViewWithTag("home-video:0");
  AppLog.i("TvNav", "chip-down -> " + (firstCard == null ? "null" : "card"));
  if (firstCard != null) {
