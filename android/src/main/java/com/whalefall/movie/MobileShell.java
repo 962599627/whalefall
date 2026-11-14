@@ -1606,6 +1606,19 @@ final class MobileShell {
  addCategoryChip(catRow, c.name, c.id, this, fetchCategoryPage[0]);
  }
  wireCategoryFocusChain(catRow);
+ // 1.9.417：分类行渲染时影片卡往往还没绑定（异步），这里延时重试接线，
+ // 否则遥控 ↑↓ 会跳过分类行（真机日志：home-video:0 ↑ → home-tonight-pick:0）。
+ final LinearLayout catRowF = catRow;
+ for (long delay : new long[] {300L, 900L, 1800L}) {
+ a.ui.postDelayed(
+ () -> {
+ try {
+ wireCategoryFocusChain(catRowF);
+ } catch (Throwable ignored) {
+ }
+ },
+ delay);
+ }
  }
  };
 
