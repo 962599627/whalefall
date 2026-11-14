@@ -156,8 +156,6 @@ final class MobileShell {
  }
  }
  TextView homeLoadMoreRef;
- /** 1.9.427：分类行 chip 引用（用于一次性生成上下焦点图，替代散点补丁）。 */
- private final java.util.List<View> categoryChips = new java.util.ArrayList<>();
  TextView homeFilterBtnRef;
  boolean cloudInlineActive;
 
@@ -1619,16 +1617,6 @@ final class MobileShell {
  @Override
  public void run() {
  catRow.removeAllViews();
- categoryChips.clear();
- // 1.9.422：整行打 tag，供 Activity 层「↑ 必经过分类行」定位（chip 自身 tag 不可靠）
- catRow.setTag("home-cat-row");
- try {
- a.focusDebugExtra =
- (a.focusDebugExtra.startsWith("panel=OPEN") ? a.focusDebugExtra : "panel=CLOSED")
- + " chips=" + (catRow.getChildCount());
- } catch (Throwable ignored) {
- }
- wireCategoryHorizontal(catRow);
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
  addCategoryChip(catRow, c.name, c.id, this, fetchCategoryPage[0]);
@@ -1642,7 +1630,6 @@ final class MobileShell {
  () -> {
  try {
  wireCategoryFocusChain(catRowF);
- wireCategoryHorizontal(catRowF);
  } catch (Throwable ignored) {
  }
  },
@@ -2658,11 +2645,10 @@ final class MobileShell {
  // 1.9.416：手机/平板筛选标签补焦点环 + 焦点即展开选项
  try {
  TvNav.focusRing(a, chip, 999);
- // 1.9.421：只保留焦点环；不再「一聚焦就展开下拉」，否则焦点被吸进筛选层，
- // 分类行 ↓ 无法回到影片网格（真机反馈：下面都下不去了）。展开交给点击/OK。
  chip.setOnFocusChangeListener(
  (v, focused) -> {
  if (!focused) return;
+ showMobileFilterOptions(def);
  AppLog.i("FilterFocus", "mobile tag focus=" + def.dimension);
  });
  } catch (Throwable ignored) {
@@ -2681,15 +2667,6 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  lp.rightMargin = a.dp(homeFilterWide ? 14 : 12);
- // 1.9.441：创建时直接给足焦点能力（不等扫描/兜底）
- try {
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- chip.setFocusable(true);
- chip.setFocusableInTouchMode(true);
- chip.setClickable(true);
- TvNav.focusRing(a, chip, 999);
- } catch (Throwable ignored) {
- }
  homeFilterTagRow.addView(tagWrap, lp);
  if (def.dimension.equals(homePendingTagFocus)) {
  chip.requestFocus();
@@ -2717,18 +2694,6 @@ final class MobileShell {
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  clearLp.leftMargin = a.dp(10);
  homeFilterTagRow.addView(clear, clearLp);
-
- // 1.9.439：筛选标签行焦点串链（物理遥控上下左右都能选到标签）
- try {
- java.util.List<View> tagChips = new java.util.ArrayList<>();
- for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
- View c = homeFilterTagRow.getChildAt(ti);
- if (c != null && c.isFocusable() && c.isShown()) tagChips.add(c);
- }
- FocusMap.wireRow(tagChips);
- AppLog.i("FilterFocus", "tags wired=" + tagChips.size());
- } catch (Throwable ignored) {
- }
  }
  int targetHeight = measureFilterPanelHeight(homeFilterPanel);
  int duration;
@@ -2740,46 +2705,6 @@ final class MobileShell {
  if (homePendingTagFocus.isEmpty() && defs.size() > 0 && !mobileOptionsVisible()) {
  View first = homeFilterTagRow.getChildAt(0);
  if (first != null && a.isTvDevice()) first.requestFocus();
- }
-
- // 1.9.440：筛选标签重建后恢复焦点（否则焦点掉到右侧导航「主页」）
- try {
- a.ui.post(
- () -> {
- try {
- if (homeFilterTagRow == null) return;
- View target = null;
- if (!homeOpenTagDim.isEmpty()) {
- for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
- View c = homeFilterTagRow.getChildAt(i);
- if (c != null
- && String.valueOf(c.getTag()).equals("home-filter-tag:" + homeOpenTagDim)
- && c.isShown()
- && c.isFocusable()) {
- target = c;
- break;
- }
- }
- }
- if (target == null) {
- for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
- View c = homeFilterTagRow.getChildAt(i);
- if (c != null && c.isShown() && c.isFocusable()) {
- target = c;
- break;
- }
- }
- }
- if (target == null) return;
- target.setFocusable(true);
- target.setFocusableInTouchMode(true);
- if (target.requestFocus()) {
- AppLog.i("FilterFocus", "restore focus tag=" + String.valueOf(target.getTag()));
- }
- } catch (Throwable ignored) {
- }
- });
- } catch (Throwable ignored) {
  }
  }
 
@@ -2795,11 +2720,6 @@ final class MobileShell {
  if (homeFilterOptionScroll != null)
  homeFilterOptionScroll.setVisibility(View.GONE);
  if (homeFilterOptionGrid != null) homeFilterOptionGrid.setVisibility(View.GONE);
- try {
- a.focusDebugExtra =
- "panel=CLOSED filters=" + selectedFilters.size() + " cat=" + selectedCategoryId;
- } catch (Throwable ignored) {
- }
  }
 
  void showMobileFilterOptions(final VideoFilters.Definition def) {
@@ -2829,9 +2749,6 @@ final class MobileShell {
  }
  hideMobileFilterOptions();
  homeOpenTagDim = def.dimension;
- // 1.9.430：把筛选面板状态写进焦点调试条，便于判断焦点冲突
- a.focusDebugExtra =
- "panel=OPEN dim=" + homeOpenTagDim + " filters=" + selectedFilters.size();
  homeFilterPanel.setVisibility(View.VISIBLE);
  homeFilterTagScroll.setVisibility(View.VISIBLE);
  // 1.9.35：所有端单行横滚，chip 32/34dp、按内容宽、圆角 999
@@ -2896,42 +2813,7 @@ final class MobileShell {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, chipHeight);
  lp.rightMargin = gap;
- try {
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- chip.setFocusable(true);
- chip.setFocusableInTouchMode(true);
- chip.setClickable(true);
- TvNav.focusRing(a, chip, 999);
- } catch (Throwable ignored) {
- }
  homeFilterOptionRow.addView(chip, lp);
- // 1.9.439：选项行内左右串链 + 首项回到标签（物理遥控可达）
- try {
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- int optCount = homeFilterOptionRow.getChildCount();
- View prevOpt = optCount >= 2 ? homeFilterOptionRow.getChildAt(optCount - 2) : null;
- if (prevOpt != null) {
- if (prevOpt.getId() == View.NO_ID) prevOpt.setId(View.generateViewId());
- chip.setNextFocusLeftId(prevOpt.getId());
- prevOpt.setNextFocusRightId(chip.getId());
- }
- if (optCount == 1) {
- View openTag = null;
- for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
- View c = homeFilterTagRow.getChildAt(ti);
- if (c != null && String.valueOf(c.getTag()).equals("home-filter-tag:" + def.dimension)) {
- openTag = c;
- break;
- }
- }
- if (openTag != null) {
- if (openTag.getId() == View.NO_ID) openTag.setId(View.generateViewId());
- chip.setNextFocusUpId(openTag.getId());
- openTag.setNextFocusDownId(chip.getId());
- }
- }
- } catch (Throwable ignored) {
- }
  count++;
  if (count == 1) chip.requestFocus();
  }
@@ -3050,62 +2932,6 @@ final class MobileShell {
  return true;
  }
  return false;
- }
-
- /** 1.9.426：分类行内部显式 ←→ 串链 + 焦点自动横向滚动，避免右键跳到右侧导航。 */
- private void wireCategoryHorizontal(LinearLayout row) {
- try {
- if (row == null) return;
- java.util.List<View> chips = new java.util.ArrayList<>();
- for (int i = 0; i < row.getChildCount(); i++) {
- View child = row.getChildAt(i);
- if (child != null && child.isFocusable() && child.isShown()) chips.add(child);
- }
- if (chips.isEmpty()) return;
- // 1.9.429：统一走 FocusMap 生成行内左右链
- FocusMap.wireRow(chips);
- for (final View chip : chips) {
- chip.setOnFocusChangeListener(
- (v, focused) -> {
- if (!focused) return;
- try {
- android.view.ViewParent sp = v.getParent();
- while (sp != null && !(sp instanceof android.widget.HorizontalScrollView))
- sp = sp.getParent();
- if (sp instanceof android.widget.HorizontalScrollView) {
- ((android.widget.HorizontalScrollView) sp)
- .smoothScrollTo(Math.max(0, v.getLeft() - a.dp(24)), 0);
- }
- } catch (Throwable ignored) {
- }
- });
- }
- AppLog.i("TvNav", "category horizontal wired n=" + chips.size());
- // 1.9.431：分类行渲染晚于影片卡，这里反向把「卡片 ↑ / chip ↓」补接上（按 tag 精确对接）
- a.ui.post(
- () -> {
- try {
- if (a.root == null) return;
- int linked = 0;
- for (int i = 0; i < chips.size(); i++) {
- View chip = chips.get(i);
- View card = a.root.findViewWithTag("home-video:" + i);
- if (card == null) {
- card = a.root.findViewWithTag("home-video:" + (i * homeCols));
- }
- if (card == null) continue;
- if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- chip.setNextFocusDownId(card.getId());
- card.setNextFocusUpId(chip.getId());
- linked++;
- }
- AppLog.i("TvNav", "chip<->card linked=" + linked);
- } catch (Throwable ignored) {
- }
- });
- } catch (Throwable ignored) {
- }
  }
 
  /** 1.9.405：分类条左右串链，并与首页卡片网格上下互连（遥控可达）。 */
@@ -3254,19 +3080,7 @@ final class MobileShell {
  hideCloudConfigInline();
  // 1.9.35：第一次点分类只切换/加载，不弹面板；第二次同分类展开 L2+L3；第三次收起
  boolean liveHasFilters = hasMobileFiltersFor(catId);
- // 1.9.435：分类切换与筛选展开的 OK 冲突修复。
- // 推荐 catId="" 与初始 selectedCategoryId="" 相等，原来会被误判成「同分类→展开筛选」。
- boolean isRecommended = catId == null || catId.isEmpty();
- if (!isRecommended && catId.equals(selectedCategoryId)) {
- if (liveHasFilters) handleMobileCategoryFilterTap();
- return;
- }
- if (isRecommended && catId.equals(selectedCategoryId) && !selectedFilters.isEmpty()) {
- // 推荐已选中且有筛选时，OK 用于收起/展开筛选
- if (liveHasFilters) handleMobileCategoryFilterTap();
- return;
- }
- {
+ if (!catId.equals(selectedCategoryId)) {
  AppLog.i("Filter", "tap state=select category=" + catId);
  collapseMobileFilterUi();
  selectedCategoryId = catId;
@@ -3274,121 +3088,13 @@ final class MobileShell {
  currentPage = 1;
  refreshChips.run();
  loadPage.run();
- // 1.9.425：切分类后把焦点还给同一个分类 chip，避免重画分类行导致焦点丢失/页面像被刷新
- final String newCat = catId;
- final int newIdx = categoryChips.indexOf(chip);
- a.ui.post(
- () -> {
- try {
- if (a.root == null) return;
- View targetChip = a.root.findViewWithTag("home-cat:" + newCat);
- // 1.9.433：tag 找不回时按序号在分类行内找回（避免焦点掉到右侧导航）
- if (targetChip == null) {
- View rowView = a.root.findViewWithTag("home-cat-row");
- if (rowView instanceof android.view.ViewGroup) {
- android.view.ViewGroup g = (android.view.ViewGroup) rowView;
- int idx = Math.max(0, Math.min(newIdx, g.getChildCount() - 1));
- for (int i = 0; i < g.getChildCount(); i++) {
- View c = g.getChildAt(Math.min(g.getChildCount() - 1, idx));
- if (c != null && c.isFocusable()) {
- targetChip = c;
- break;
- }
- }
- }
- }
- if (targetChip == null) return;
- targetChip.setFocusable(true);
- targetChip.setFocusableInTouchMode(true);
- boolean ok = targetChip.requestFocus();
- AppLog.i(
- "TvNav", "category refocus=" + newCat + " idx=" + newIdx + " ok=" + ok);
- } catch (Throwable ignored) {
- }
- });
  return;
  }
+ if (liveHasFilters) handleMobileCategoryFilterTap();
  });
  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
  lp.rightMargin = a.dp(8);
  row.addView(chip, lp);
- // 1.9.427：统一记录 chip 引用并确保 tag（焦点图与 Activity 层定位都依赖它）
- try {
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- chip.setTag("home-cat:" + catId);
- categoryChips.add(chip);
- a.ensureOkClick(chip);
- // 1.9.433：chip ↓ 直接聚焦影片首卡（不依赖 id 链接，避免重画后失效）
- try {
- chip.setOnKeyListener(
- (v, code, event) -> {
- if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
- if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
- boolean panelOpen =
- homeFilterPanel != null && homeFilterPanel.getVisibility() == View.VISIBLE;
- // 1.9.439：有筛选的分类按下键先进筛选标签行
- if (panelOpen || hasMobileFiltersFor(catId)) {
- View firstTag = null;
- for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
- View c = homeFilterTagRow.getChildAt(ti);
- if (c != null && c.isFocusable() && c.isShown()) {
- firstTag = c;
- break;
- }
- }
- if (firstTag != null) {
- firstTag.setFocusable(true);
- firstTag.setFocusableInTouchMode(true);
- if (firstTag.requestFocus()) {
- AppLog.i("FilterFocus", "chip-down -> first tag");
- return true;
- }
- }
- if (panelOpen) return false;
- }
- View firstCard = a.root == null ? null : a.root.findViewWithTag("home-video:0");
- AppLog.i("TvNav", "chip-down -> " + (firstCard == null ? "null" : "card"));
- if (firstCard != null) {
- firstCard.setFocusable(true);
- firstCard.setFocusableInTouchMode(true);
- if (firstCard.requestFocus()) return true;
- }
- }
- return false;
- });
- } catch (Throwable ignored) {
- }
- } catch (Throwable ignored) {
- }
- // 1.9.432：选中分类用实心强调色背景（原先只有焦点环，看不出选中态）
- if (active) {
- // 1.9.434：选中态用不透明强调色 + 白色描边 + 加粗，且失焦后重新套用
- // （focusRing 失焦时会还原背景，导致「看不出选中了哪个」）
- try {
- chip.setTypeface(null, Typeface.BOLD);
- chip.setTextColor(MainActivity.DARK);
- chip.setTag(chip.getTag() == null ? "home-cat:sel" : chip.getTag() + "|sel");
- final Runnable applySel =
- () -> {
- try {
- android.graphics.drawable.GradientDrawable sel =
- new android.graphics.drawable.GradientDrawable();
- sel.setCornerRadius(a.dp(999));
- sel.setColor(Skin.ACCENT_STRONG);
- sel.setStroke(a.dp(2), 0xffffffff);
- chip.setBackground(sel);
- chip.setTextColor(MainActivity.DARK);
- } catch (Throwable ignored) {
- }
- };
- applySel.run();
- chip.setOnFocusChangeListener(
- (v, focused) -> {
- if (!focused) v.post(applySel);
- });
- } catch (Throwable ignored) {
- }
- }
  if (active) homeActiveCategoryChip = chip;
  }
 
@@ -3552,43 +3258,6 @@ final class MobileShell {
  blankLp.rightMargin = col == homeCols - 1 ? 0 : a.dp(6);
  row.addView(new View(a), blankLp);
  }
- }
- // 1.9.427：一次性生成本行焦点图：同排左右互连、首排 ↑ 回分类行、末排 ↓ 到「加载更多」
- try {
- java.util.List<View> cells = new java.util.ArrayList<>();
- for (int i = 0; i < row.getChildCount(); i++) {
- View c = row.getChildAt(i);
- if (c instanceof LinearLayout && c.isFocusable()) cells.add(c);
- }
- for (int i = 0; i < cells.size(); i++) {
- View card = cells.get(i);
- if (card.getId() == View.NO_ID) card.setId(View.generateViewId());
- if (i > 0) card.setNextFocusLeftId(cells.get(i - 1).getId());
- if (i + 1 < cells.size()) card.setNextFocusRightId(cells.get(i + 1).getId());
- }
- if (rowIndex == 0 && !categoryChips.isEmpty()) {
- for (int i = 0; i < cells.size(); i++) {
- View card = cells.get(i);
- View chip = categoryChips.get(Math.min(i, categoryChips.size() - 1));
- if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
- card.setNextFocusUpId(chip.getId());
- chip.setNextFocusDownId(card.getId());
- }
- }
- boolean lastRow =
- homeAdapter != null && rowIndex >= (homeAdapter.videos.size() + homeCols - 1) / homeCols - 1;
- if (lastRow && homeLoadMoreRef != null && homeLoadMoreRef.getId() != View.NO_ID) {
- for (View card : cells) card.setNextFocusDownId(homeLoadMoreRef.getId());
- }
- StringBuilder diag = new StringBuilder();
- for (View c : cells) {
- android.widget.TextView tv = c.findViewWithTag("video-title");
- if (tv != null && tv.getText() != null) diag.append(tv.getText()).append('|');
- }
- AppLog.i(
- "TvNav",
- "row focus row=" + rowIndex + " cells=" + cells.size() + " titles=[" + diag + "]");
- } catch (Throwable ignored) {
  }
  }
 

@@ -171,50 +171,6 @@ public final class MainActivity extends Activity {
  * 保证不会停在「黑屏、页面被隐藏、mini/expanded 状态悬挂」的状态。
  */
  /** 1.9.403：移动端控件可遥控聚焦化（三端都要能用遥控，触摸不受影响）。 */
- /** 1.9.428：统一按下保险——DPAD_CENTER/ENTER 一律触发 performClick，避免「能聚焦按 OK 没反应」。 */
- /** 1.9.429：把当前按键/焦点信息显示在屏幕左下角，截图即可定位焦点问题。 */
- void focusDebug(final String line) {
- try {
- if (!remoteFocusMode && !keyFocusMode) return;
- if (root == null) return;
- if (focusDebugView == null) {
- focusDebugView = new android.widget.TextView(this);
- focusDebugView.setTag("focus-debug");
- focusDebugView.setTextSize(11);
- focusDebugView.setTextColor(0xffffffff);
- focusDebugView.setBackgroundColor(0xcc000000);
- focusDebugView.setPadding(dp(8), dp(4), dp(8), dp(4));
- focusDebugView.setFocusable(false);
- root.addView(
- focusDebugView,
- new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.START));
- }
- focusDebugView.setText(line + " | " + focusDebugExtra);
- focusDebugView.bringToFront();
- } catch (Throwable ignored) {
- }
- }
-
- void ensureOkClick(final View v) {
- if (v == null) return;
- try {
- v.setClickable(true);
- v.setOnKeyListener(
- (view, keyCode, event) -> {
- if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
- if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
- || keyCode == KeyEvent.KEYCODE_ENTER
- || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
- AppLog.i("TvNav", "ok-insurance click tag=" + String.valueOf(view.getTag()));
- view.performClick();
- return true;
- }
- return false;
- });
- } catch (Throwable ignored) {
- }
- }
-
  void focusableForRemote(View v) {
  focusableForRemote(v, 12);
  }
@@ -265,10 +221,6 @@ public final class MainActivity extends Activity {
  android.net.ConnectivityManager.NetworkCallback networkCallback;
  /** 1.9.66：手机作为被控端时进入遥控焦点模式。 */
  boolean remoteFocusMode;
- /** 1.9.429：遥控焦点调试条（仅在遥控/焦点模式下显示，便于截图定位）。 */
- private android.widget.TextView focusDebugView;
- /** 1.9.430：调试条附加信息（由 MobileShell 写入筛选面板状态，用于判断焦点冲突）。 */
- String focusDebugExtra = "";
  /** 1.9.97：Android 6 运行时存储权限。 */
  static final int REQ_STORAGE = 1001;
  Runnable storagePending;
@@ -4230,18 +4182,6 @@ public final class MainActivity extends Activity {
  private View findHomeCategoryChip() {
  try {
  if (root == null) return null;
- // 1.9.422：优先用整行容器的 tag 定位，避免 chip 自身 tag 缺失导致找不到
- View row = root.findViewWithTag("home-cat-row");
- if (row instanceof android.view.ViewGroup) {
- android.view.ViewGroup g = (android.view.ViewGroup) row;
- for (int i = 0; i < g.getChildCount(); i++) {
- View child = g.getChildAt(i);
- if (child != null && child.isFocusable() && child.isShown()) {
- AppLog.i("TvNav", "findHomeCategoryChip via row idx=" + i);
- return child;
- }
- }
- }
  java.util.List<View> chips = new java.util.ArrayList<>();
  java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
  q.push(root);
@@ -4261,41 +4201,7 @@ public final class MainActivity extends Activity {
  y.getLocationInWindow(py);
  return Integer.compare(px[0], py[0]);
  });
- if (!chips.isEmpty()) return chips.get(0);
- // 1.9.423：tag 全都不可靠时用几何兜底——取「当前焦点上方、底边最接近」的可聚焦控件，
- // 这一层通常就是分类行（推荐/电影/…）。日志打出候选数便于核对。
- View focused = getCurrentFocus();
- if (focused == null) return null;
- int[] fv = new int[2];
- focused.getLocationInWindow(fv);
- int focusTop = fv[1];
- View best = null;
- int bestBottom = Integer.MIN_VALUE;
- int candidates = 0;
- java.util.ArrayDeque<View> q2 = new java.util.ArrayDeque<>();
- q2.push(root);
- while (!q2.isEmpty()) {
- View v = q2.pop();
- if (v instanceof android.view.ViewGroup) {
- android.view.ViewGroup g = (android.view.ViewGroup) v;
- for (int i = 0; i < g.getChildCount(); i++) q2.push(g.getChildAt(i));
- }
- if (v == focused || !v.isFocusable() || !v.isShown()) continue;
- String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
- if (tag.startsWith("home-video:") || tag.startsWith("home-tonight-pick:")) continue;
- int[] pv = new int[2];
- v.getLocationInWindow(pv);
- int bottom = pv[1] + v.getHeight();
- if (bottom <= focusTop + dp(4)) {
- candidates++;
- if (bottom > bestBottom) {
- bestBottom = bottom;
- best = v;
- }
- }
- }
- AppLog.i("TvNav", "geo-chip candidates=" + candidates + " best=" + (best == null ? "null" : best.getTag()));
- return best;
+ return chips.isEmpty() ? null : chips.get(0);
  } catch (Throwable ignored) {
  return null;
  }
@@ -4304,20 +4210,6 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
- // 1.9.429：焦点调试条（遥控/焦点模式下显示当前按键与焦点）
- if (event.getAction() == KeyEvent.ACTION_DOWN) {
- try {
- View df = getCurrentFocus();
- String dtag = df == null || df.getTag() == null ? "null" : String.valueOf(df.getTag());
- String ptag =
- df == null || df.getParent() == null || !(df.getParent() instanceof View)
- ? "?"
- : String.valueOf(((View) df.getParent()).getTag());
- focusDebug(
- KeyEvent.keyCodeToString(event.getKeyCode()) + " focus=" + dtag + " parent=" + ptag);
- } catch (Throwable ignored) {
- }
- }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）
  try {
  if (miniMode
@@ -4446,6 +4338,22 @@ public final class MainActivity extends Activity {
  }
  }
  if (liveKey(event)) return true;
+ // 1.9.419：首页遥控 ↑ 必须经过分类行（筛选标签所在行）。
+ // 这一层比 View.onKeyListener 更早，之前放在卡片上的拦截根本收不到按键。
+ if (event.getAction() == KeyEvent.ACTION_DOWN
+ && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
+ && (isTvDevice() || keyFocusMode || remoteFocusMode)) {
+ View f = getCurrentFocus();
+ String ftag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ if (ftag.startsWith("home-video:") || ftag.startsWith("home-tonight-pick:")) {
+ View chip = findHomeCategoryChip();
+ if (chip != null) {
+ AppLog.i("TvNav", "activity-up from=" + ftag + " -> category=" + chip.getTag());
+ chip.requestFocus();
+ return true;
+ }
+ }
+ }
  // 1.9.54：TV 二级页（详情/播放除外）按键诊断 + 无焦点时强制落焦点，避免 DPAD/OK 无效
  if ((isTvDevice() || keyFocusMode || remoteFocusMode)
  && current != null
