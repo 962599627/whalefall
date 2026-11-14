@@ -2708,6 +2708,18 @@ final class MobileShell {
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  clearLp.leftMargin = a.dp(10);
  homeFilterTagRow.addView(clear, clearLp);
+
+ // 1.9.439：筛选标签行焦点串链（物理遥控上下左右都能选到标签）
+ try {
+ java.util.List<View> tagChips = new java.util.ArrayList<>();
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View c = homeFilterTagRow.getChildAt(ti);
+ if (c != null && c.isFocusable() && c.isShown()) tagChips.add(c);
+ }
+ FocusMap.wireRow(tagChips);
+ AppLog.i("FilterFocus", "tags wired=" + tagChips.size());
+ } catch (Throwable ignored) {
+ }
  }
  int targetHeight = measureFilterPanelHeight(homeFilterPanel);
  int duration;
@@ -2836,6 +2848,33 @@ final class MobileShell {
  new LinearLayout.LayoutParams(-2, chipHeight);
  lp.rightMargin = gap;
  homeFilterOptionRow.addView(chip, lp);
+ // 1.9.439：选项行内左右串链 + 首项回到标签（物理遥控可达）
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ int optCount = homeFilterOptionRow.getChildCount();
+ View prevOpt = optCount >= 2 ? homeFilterOptionRow.getChildAt(optCount - 2) : null;
+ if (prevOpt != null) {
+ if (prevOpt.getId() == View.NO_ID) prevOpt.setId(View.generateViewId());
+ chip.setNextFocusLeftId(prevOpt.getId());
+ prevOpt.setNextFocusRightId(chip.getId());
+ }
+ if (optCount == 1) {
+ View openTag = null;
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View c = homeFilterTagRow.getChildAt(ti);
+ if (c != null && String.valueOf(c.getTag()).equals("home-filter-tag:" + def.dimension)) {
+ openTag = c;
+ break;
+ }
+ }
+ if (openTag != null) {
+ if (openTag.getId() == View.NO_ID) openTag.setId(View.generateViewId());
+ chip.setNextFocusUpId(openTag.getId());
+ openTag.setNextFocusDownId(chip.getId());
+ }
+ }
+ } catch (Throwable ignored) {
+ }
  count++;
  if (count == 1) chip.requestFocus();
  }
@@ -3230,7 +3269,26 @@ final class MobileShell {
  if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
  boolean panelOpen =
  homeFilterPanel != null && homeFilterPanel.getVisibility() == View.VISIBLE;
- if (panelOpen) return false; // 筛选面板展开时让默认逻辑进入筛选标签
+ // 1.9.439：有筛选的分类按下键先进筛选标签行
+ if (panelOpen || hasMobileFiltersFor(catId)) {
+ View firstTag = null;
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View c = homeFilterTagRow.getChildAt(ti);
+ if (c != null && c.isFocusable() && c.isShown()) {
+ firstTag = c;
+ break;
+ }
+ }
+ if (firstTag != null) {
+ firstTag.setFocusable(true);
+ firstTag.setFocusableInTouchMode(true);
+ if (firstTag.requestFocus()) {
+ AppLog.i("FilterFocus", "chip-down -> first tag");
+ return true;
+ }
+ }
+ if (panelOpen) return false;
+ }
  View firstCard = a.root == null ? null : a.root.findViewWithTag("home-video:0");
  AppLog.i("TvNav", "chip-down -> " + (firstCard == null ? "null" : "card"));
  if (firstCard != null) {
