@@ -2952,14 +2952,8 @@ final class MobileShell {
  if (child != null && child.isFocusable() && child.isShown()) chips.add(child);
  }
  if (chips.isEmpty()) return;
- for (View c : chips) if (c.getId() == View.NO_ID) c.setId(View.generateViewId());
- for (int i = 0; i < chips.size(); i++) {
- View chip = chips.get(i);
- View left = chips.get(Math.max(0, i - 1));
- View right = chips.get(Math.min(chips.size() - 1, i + 1));
- chip.setNextFocusLeftId(left.getId());
- chip.setNextFocusRightId(right.getId());
- }
+ // 1.9.429：统一走 FocusMap 生成行内左右链
+ FocusMap.wireRow(chips);
  for (final View chip : chips) {
  chip.setOnFocusChangeListener(
  (v, focused) -> {

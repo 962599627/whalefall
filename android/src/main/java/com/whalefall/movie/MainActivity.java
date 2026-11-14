@@ -172,6 +172,29 @@ public final class MainActivity extends Activity {
  */
  /** 1.9.403：移动端控件可遥控聚焦化（三端都要能用遥控，触摸不受影响）。 */
  /** 1.9.428：统一按下保险——DPAD_CENTER/ENTER 一律触发 performClick，避免「能聚焦按 OK 没反应」。 */
+ /** 1.9.429：把当前按键/焦点信息显示在屏幕左下角，截图即可定位焦点问题。 */
+ void focusDebug(final String line) {
+ try {
+ if (!remoteFocusMode && !keyFocusMode) return;
+ if (root == null) return;
+ if (focusDebugView == null) {
+ focusDebugView = new android.widget.TextView(this);
+ focusDebugView.setTag("focus-debug");
+ focusDebugView.setTextSize(11);
+ focusDebugView.setTextColor(0xffffffff);
+ focusDebugView.setBackgroundColor(0xcc000000);
+ focusDebugView.setPadding(dp(8), dp(4), dp(8), dp(4));
+ focusDebugView.setFocusable(false);
+ root.addView(
+ focusDebugView,
+ new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.START));
+ }
+ focusDebugView.setText(line);
+ focusDebugView.bringToFront();
+ } catch (Throwable ignored) {
+ }
+ }
+
  void ensureOkClick(final View v) {
  if (v == null) return;
  try {
@@ -242,6 +265,8 @@ public final class MainActivity extends Activity {
  android.net.ConnectivityManager.NetworkCallback networkCallback;
  /** 1.9.66：手机作为被控端时进入遥控焦点模式。 */
  boolean remoteFocusMode;
+ /** 1.9.429：遥控焦点调试条（仅在遥控/焦点模式下显示，便于截图定位）。 */
+ private android.widget.TextView focusDebugView;
  /** 1.9.97：Android 6 运行时存储权限。 */
  static final int REQ_STORAGE = 1001;
  Runnable storagePending;
@@ -4277,6 +4302,20 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
+ // 1.9.429：焦点调试条（遥控/焦点模式下显示当前按键与焦点）
+ if (event.getAction() == KeyEvent.ACTION_DOWN) {
+ try {
+ View df = getCurrentFocus();
+ String dtag = df == null || df.getTag() == null ? "null" : String.valueOf(df.getTag());
+ String ptag =
+ df == null || df.getParent() == null || !(df.getParent() instanceof View)
+ ? "?"
+ : String.valueOf(((View) df.getParent()).getTag());
+ focusDebug(
+ KeyEvent.keyCodeToString(event.getKeyCode()) + " focus=" + dtag + " parent=" + ptag);
+ } catch (Throwable ignored) {
+ }
+ }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）
  try {
  if (miniMode
