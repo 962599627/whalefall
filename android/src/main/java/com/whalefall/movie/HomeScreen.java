@@ -2765,11 +2765,14 @@ final class HomeScreen {
  ? filters.nearest(filters.lines.get(r + 1), tab).getId()
  : filterRowVisible
  ? filterFirst.getId()
+ : !rows.isEmpty()
+ // 1.9.414：分类行 ↓ 直接进影片网格第一排
+ ? rows.get(0).get(0).getId()
  : earlier.isShown()
  ? earlier.getId()
- : rows.isEmpty()
- ? (more.isShown() ? more.getId() : tab.getId())
- : rows.get(0).get(0).getId());
+ : more.isShown()
+ ? more.getId()
+ : tab.getId());
  }
  if (a.homeDock != null && !line.isEmpty())
  a.homeDock.rightEdge(line.get(line.size() - 1));
@@ -2783,7 +2786,8 @@ final class HomeScreen {
  r == 0
  ? (filterTargetId >= 0
  ? filterTargetId
- : (earlier.isShown() ? earlier.getId() : selectedTab().getId()))
+ // 1.9.414：先经过分类行（推荐/电影/电视剧…），否则遥控 ↑ 会跳过筛选直接到上方区块
+ : selectedTab().getId())
  : rows.get(r - 1)
  .get(Math.min(c, rows.get(r - 1).size() - 1))
  .getId());
