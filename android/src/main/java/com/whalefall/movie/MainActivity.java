@@ -189,7 +189,7 @@ public final class MainActivity extends Activity {
  focusDebugView,
  new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.START));
  }
- focusDebugView.setText(line);
+ focusDebugView.setText(line + " | " + focusDebugExtra);
  focusDebugView.bringToFront();
  } catch (Throwable ignored) {
  }
@@ -267,6 +267,8 @@ public final class MainActivity extends Activity {
  boolean remoteFocusMode;
  /** 1.9.429：遥控焦点调试条（仅在遥控/焦点模式下显示，便于截图定位）。 */
  private android.widget.TextView focusDebugView;
+ /** 1.9.430：调试条附加信息（由 MobileShell 写入筛选面板状态，用于判断焦点冲突）。 */
+ String focusDebugExtra = "";
  /** 1.9.97：Android 6 运行时存储权限。 */
  static final int REQ_STORAGE = 1001;
  Runnable storagePending;

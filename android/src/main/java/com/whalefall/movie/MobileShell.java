@@ -1622,6 +1622,12 @@ final class MobileShell {
  categoryChips.clear();
  // 1.9.422：整行打 tag，供 Activity 层「↑ 必经过分类行」定位（chip 自身 tag 不可靠）
  catRow.setTag("home-cat-row");
+ try {
+ a.focusDebugExtra =
+ (a.focusDebugExtra.startsWith("panel=OPEN") ? a.focusDebugExtra : "panel=CLOSED")
+ + " chips=" + (catRow.getChildCount());
+ } catch (Throwable ignored) {
+ }
  wireCategoryHorizontal(catRow);
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
@@ -2728,6 +2734,11 @@ final class MobileShell {
  if (homeFilterOptionScroll != null)
  homeFilterOptionScroll.setVisibility(View.GONE);
  if (homeFilterOptionGrid != null) homeFilterOptionGrid.setVisibility(View.GONE);
+ try {
+ a.focusDebugExtra =
+ "panel=CLOSED filters=" + selectedFilters.size() + " cat=" + selectedCategoryId;
+ } catch (Throwable ignored) {
+ }
  }
 
  void showMobileFilterOptions(final VideoFilters.Definition def) {
@@ -2757,6 +2768,9 @@ final class MobileShell {
  }
  hideMobileFilterOptions();
  homeOpenTagDim = def.dimension;
+ // 1.9.430：把筛选面板状态写进焦点调试条，便于判断焦点冲突
+ a.focusDebugExtra =
+ "panel=OPEN dim=" + homeOpenTagDim + " filters=" + selectedFilters.size();
  homeFilterPanel.setVisibility(View.VISIBLE);
  homeFilterTagScroll.setVisibility(View.VISIBLE);
  // 1.9.35：所有端单行横滚，chip 32/34dp、按内容宽、圆角 999
