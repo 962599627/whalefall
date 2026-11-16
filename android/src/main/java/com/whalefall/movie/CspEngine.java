@@ -75,6 +75,22 @@ public final class CspEngine implements SourceEngine {
  }
  }
  pluginSha256 = digest(artifact, "SHA-256");
+ // 1.9.464：无论哪条搜索路径，单进程最多加载 8 个不同插件。
+ // 现场证据：连续加载 12+ 个 spider 插件后进程原生崩溃；超出上限的源直接跳过并记录，
+ // 换取「搜索不崩」而不是「搜全部但闪退」。
+ synchronized (LOADERS) {
+ try {
+ if (!LOADERS.containsKey(pluginSha256) && LOADERS.size() >= 8) {
+ AppLog.w(
+ "CspEngine",
+ "plugin cap reached loaded=" + LOADERS.size() + " skip=" + site.api);
+ throw new IOException("插件数量达到单进程上限(8)，已跳过以保护内存");
+ }
+ } catch (IOException capped) {
+ throw capped;
+ } catch (Throwable ignored) {
+ }
+ }
  DexClassLoader loader = loader(app, artifact, pluginSha256);
  pluginLock = new Object();
  try (InputStream resource = loader.getResourceAsStream("classes.dex")) {
