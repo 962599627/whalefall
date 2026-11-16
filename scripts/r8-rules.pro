@@ -24,3 +24,20 @@
 -keep class org.jsoup.** { *; }
 -keep class org.json.** { *; }
 -keep class wang.harlon.** { *; }
+
+# 1.9.469: R8 下插件/WebView 相关原生崩溃的补救规则
+# JS 桥方法名被 R8 改名后，插件注入的 JS 调用失败会连带把 WebView 弄崩
+-keepclassmembers class * {
+ @android.webkit.JavascriptInterface <methods>;
+}
+-keep class * implements com.github.catvod.crawler.Spider { *; }
+-keepclassmembers class * implements com.github.catvod.crawler.Spider { *; }
+-keepclasseswithmembernames class * {
+ native <methods>;
+}
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+# 反射构造/调用的宿主入口
+-keepclassmembers class com.whalefall.movie.CspEngine { *; }
+-keep class com.whalefall.movie.CspEngine$* { *; }
+-dontwarn com.github.catvod.**
+-dontwarn org.slf4j.**
