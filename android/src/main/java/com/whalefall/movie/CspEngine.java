@@ -41,6 +41,10 @@ public final class CspEngine implements SourceEngine {
  }
 
  static final Map<String, DexClassLoader> LOADERS = new HashMap<>();
+ /** 1.9.465：插件初始化时间窗限流（30s / 最多 8 个）。 */
+ private static final Object INIT_WINDOW = new Object();
+ private static long INIT_WINDOW_START;
+ private static int INIT_WINDOW_COUNT;
  static volatile String activeJarDeclaration = "";
  final Application app;
  final Cms.Site site;
@@ -75,19 +79,25 @@ public final class CspEngine implements SourceEngine {
  }
  }
  pluginSha256 = digest(artifact, "SHA-256");
- // 1.9.464：无论哪条搜索路径，单进程最多加载 8 个不同插件。
- // 现场证据：连续加载 12+ 个 spider 插件后进程原生崩溃；超出上限的源直接跳过并记录，
- // 换取「搜索不崩」而不是「搜全部但闪退」。
- synchronized (LOADERS) {
+ // 1.9.465：同一 jar 内可有几十个 spider 类，LOADERS 只是按 jar 计 1 个，
+ // 所以不能按 LOADERS.size() 限。这里按「时间窗内初始化次数」限流：
+ // 30 秒内最多初始化 8 个 spider，超出的源直接跳过（换取搜索不崩）。
+ synchronized (INIT_WINDOW) {
  try {
- if (!LOADERS.containsKey(pluginSha256) && LOADERS.size() >= 8) {
+ long nowMs = System.currentTimeMillis();
+ if (nowMs - INIT_WINDOW_START > 30_000L) {
+ INIT_WINDOW_START = nowMs;
+ INIT_WINDOW_COUNT = 0;
+ }
+ INIT_WINDOW_COUNT++;
+ if (INIT_WINDOW_COUNT > 8) {
  AppLog.i(
  "CspEngine",
- "plugin cap reached loaded=" + LOADERS.size() + " skip=" + site.api);
- throw new IOException("插件数量达到单进程上限(8)，已跳过以保护内存");
+ "plugin init throttled count=" + INIT_WINDOW_COUNT + " skip=" + site.api);
+ throw new IOException("30秒内插件初始化数超限(8)，已跳过以保护内存");
  }
- } catch (IOException capped) {
- throw capped;
+ } catch (IOException throttled) {
+ throw throttled;
  } catch (Throwable ignored) {
  }
  }
