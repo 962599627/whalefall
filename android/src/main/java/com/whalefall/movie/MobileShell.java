@@ -254,6 +254,8 @@ final class MobileShell {
  private String selectedCategoryId = "";
  /** 1.9.446：分类 chip 创建顺序串左右（回退时丢了这条链）。 */
  private View lastCategoryChip;
+ /** 1.9.458：搜索结果日志节流时间戳。 */
+ private long searchFilterLogAt;
  private int currentPage = 1;
  private int totalPages = 1;
  private final List<Cms.Video> currentVideos = new ArrayList<>();
@@ -4340,6 +4342,10 @@ final class MobileShell {
  merged.sources = merged.sites.size();
  }
  }
+ // 1.9.458：每条结果都打日志会放大主线程压力，这里 300ms 节流
+ long nowApply = android.os.SystemClock.uptimeMillis();
+ if (nowApply - searchFilterLogAt > 300L) {
+ searchFilterLogAt = nowApply;
  AppLog.i(
  "SearchFilter",
  "applied filter="
@@ -4348,6 +4354,7 @@ final class MobileShell {
  + raw.size()
  + " after="
  + hits.size());
+ }
  notifyDataSetChanged();
  }
 

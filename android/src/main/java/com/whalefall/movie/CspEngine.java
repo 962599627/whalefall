@@ -92,6 +92,13 @@ public final class CspEngine implements SourceEngine {
  // 1.9.91：catvod Init.init 只接受 Application，禁止传 ContextThemeWrapper（否则 ClassCastException）
  spider.init(app, site.ext == null ? "" : site.ext.toString());
  }
+ // 1.9.458：多源搜索时插件被连续加载会在原生层崩溃。串行化并在每次 init 后留间隔，
+ // 避免同时拉起多个 WebView 渲染进程（现场：连续 init 11+ 插件后进程消失）。
+ try {
+ Thread.sleep(120L);
+ } catch (InterruptedException interrupted) {
+ Thread.currentThread().interrupt();
+ }
  AppLog.i("CspEngine", "init context=application ok plugin=" + className);
  diagnostic("loaded", className, null);
  } catch (Throwable error) {

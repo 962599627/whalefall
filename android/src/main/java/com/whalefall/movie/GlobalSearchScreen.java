@@ -105,6 +105,15 @@ public final class GlobalSearchScreen implements AutoCloseable {
  }
 
  public void show() {
+ // 1.9.458：崩溃现场记录当前页面，便于下次崩溃定位
+ try {
+ a.getSharedPreferences("movie", android.content.Context.MODE_PRIVATE)
+ .edit()
+ .putString("session_screen", "global-search")
+ .putLong("session_ts", System.currentTimeMillis())
+ .apply();
+ } catch (Throwable ignored) {
+ }
  String restored = keyboard == null ? initial : keyboard.query();
  if (results.isEmpty()
  && !staticResults.isEmpty()
