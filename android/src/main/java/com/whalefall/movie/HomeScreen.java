@@ -47,6 +47,11 @@ final class HomeScreen {
  android.widget.HorizontalScrollView filterTagScroll, filterOptionScroll;
  String filterOpenDim = "";
  String filterPendingTag = "";
+ /** 1.9.495：TV 筛选标签/选项行左右串链游标。 */
+ View lastTagChipView;
+ View lastOptionChipView;
+ /** 1.9.495：当前展开的筛选维度。 */
+ String openFilterDimension = "";
  /** 1.9.155：最近选择的筛选维度，用于卡片↑优先回该芯片。 */
  String lastFilterDim = "";
  boolean filterSkipAnim;
@@ -1390,6 +1395,38 @@ final class HomeScreen {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, a.dp(36));
  lp.rightMargin = a.dp(16);
+ // 1.9.495：标签行左右串链 + ↓ 进下拉选项
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ if (lastTagChipView != null) {
+ if (lastTagChipView.getId() == View.NO_ID)
+ lastTagChipView.setId(View.generateViewId());
+ lastTagChipView.setNextFocusRightId(chip.getId());
+ chip.setNextFocusLeftId(lastTagChipView.getId());
+ } else {
+ chip.setNextFocusLeftId(chip.getId());
+ }
+ lastTagChipView = chip;
+ chip.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ if (filterOptionRow == null) return false;
+ for (int oi = 0; oi < filterOptionRow.getChildCount(); oi++) {
+ View opt = filterOptionRow.getChildAt(oi);
+ if (opt != null && opt.isFocusable() && opt.isShown()) {
+ opt.setFocusableInTouchMode(true);
+ if (opt.requestFocus()) {
+ AppLog.i("FilterFocus", "tv tag-down -> option dim=" + def.dimension);
+ return true;
+ }
+ break;
+ }
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
  filterTagRow.addView(tagWrap, lp);
  if (def.dimension.equals(filterPendingTag)) {
  chip.requestFocus();
@@ -1431,6 +1468,22 @@ final class HomeScreen {
  new LinearLayout.LayoutParams(-2, a.dp(36));
  clearLp.leftMargin = a.dp(16);
  clearLp.gravity = Gravity.CENTER_VERTICAL;
+ // 1.9.495：清除按钮加焦点能力
+ try {
+ clear.setFocusable(true);
+ clear.setFocusableInTouchMode(true);
+ clear.setClickable(true);
+ clear.setTag("filter-clear");
+ if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
+ TvNav.focusRing(a, clear, 999);
+ if (lastTagChipView != null) {
+ if (lastTagChipView.getId() == View.NO_ID)
+ lastTagChipView.setId(View.generateViewId());
+ lastTagChipView.setNextFocusRightId(clear.getId());
+ clear.setNextFocusLeftId(lastTagChipView.getId());
+ }
+ } catch (Throwable ignored) {
+ }
  filterTagRow.addView(clear, clearLp);
  // 1.9.155：清除与筛选芯片同行且可滚动到可见
  filterTagRow.post(
@@ -1538,6 +1591,7 @@ final class HomeScreen {
  // 1.9.165：无论是否已选中/同维度，都先作废旧 L3 再按当前 def 重建
  filterOpenDim = "";
  if (filterOptionRow != null) filterOptionRow.removeAllViews();
+ lastOptionChipView = null;
  showFilterOptions(def);
  AppLog.i(
  "FilterLayer",
@@ -1678,6 +1732,42 @@ final class HomeScreen {
  LinearLayout.LayoutParams lp =
  new LinearLayout.LayoutParams(-2, chipHeight);
  lp.rightMargin = a.dp(10);
+ // 1.9.495：选项行左右串链 + ↑ 回对应标签；记录展开维度
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ if (lastOptionChipView != null) {
+ if (lastOptionChipView.getId() == View.NO_ID)
+ lastOptionChipView.setId(View.generateViewId());
+ lastOptionChipView.setNextFocusRightId(chip.getId());
+ chip.setNextFocusLeftId(lastOptionChipView.getId());
+ } else {
+ chip.setNextFocusLeftId(chip.getId());
+ }
+ lastOptionChipView = chip;
+ openFilterDimension = def.dimension;
+ chip.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+ if (filterTagRow == null) return false;
+ for (int ti = 0; ti < filterTagRow.getChildCount(); ti++) {
+ View wrap = filterTagRow.getChildAt(ti);
+ if (!(wrap instanceof android.view.ViewGroup)) continue;
+ android.view.ViewGroup wg = (android.view.ViewGroup) wrap;
+ for (int cj = 0; cj < wg.getChildCount(); cj++) {
+ View tc = wg.getChildAt(cj);
+ String ttag = tc.getTag() == null ? "" : String.valueOf(tc.getTag());
+ if (!ttag.equals("filter-" + def.dimension)) continue;
+ if (tc.isShown() && tc.isFocusable()) {
+ tc.setFocusableInTouchMode(true);
+ if (tc.requestFocus()) return true;
+ }
+ }
+ }
+ return false;
+ });
+ } catch (Throwable ignored) {
+ }
  filterOptionRow.addView(chip, lp);
  // 1.9.116：选项 chip 可聚焦、可遥控、有焦点环与 tag
  String dimKey = normalizeFilterDim(def.dimension);
