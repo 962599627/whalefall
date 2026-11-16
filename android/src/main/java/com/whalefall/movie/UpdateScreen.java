@@ -638,6 +638,21 @@ final class UpdateScreen {
  }
  }
  }
+ // 1.9.498：新系统常见原因是「安装未知应用」未授权 → 跳到授权页，用户授权后可再点安装
+ if (android.os.Build.VERSION.SDK_INT >= 26) {
+ try {
+ AppLog.i("Update", "install step=unknown_sources_settings tag=" + tag);
+ android.content.Intent settings =
+ new android.content.Intent(
+ android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+ android.net.Uri.parse("package:" + a.getPackageName()))
+ .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+ a.startActivity(settings);
+ a.toast("请允许「安装未知应用」后再点一次安装");
+ return true;
+ } catch (Throwable ignored) {
+ }
+ }
  // 全部失败：文件已在可访问路径，给出绝对路径与复制
  try {
  AppLog.i(
