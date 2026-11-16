@@ -3006,6 +3006,25 @@ final class MobileShell {
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  clearLp.leftMargin = a.dp(10);
  homeFilterTagRow.addView(clear, clearLp);
+ // 1.9.491：把「清除」串进标签行左右链（原来在行尾但没接上，遥控选不到）
+ try {
+ if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
+ View lastTag = null;
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View c = homeFilterTagRow.getChildAt(ti);
+ if (c != clear && c != null && c.isFocusable()) lastTag = c;
+ }
+ if (lastTag != null) {
+ if (lastTag.getId() == View.NO_ID) lastTag.setId(View.generateViewId());
+ lastTag.setNextFocusRightId(clear.getId());
+ clear.setNextFocusLeftId(lastTag.getId());
+ }
+ clear.setNextFocusRightId(clear.getId());
+ clear.setFocusable(true);
+ clear.setFocusableInTouchMode(true);
+ } catch (Throwable ignored) {
+ }
+ homeFilterTagRow.addView(clear, clearLp);
  }
  int targetHeight = measureFilterPanelHeight(homeFilterPanel);
  int duration;
