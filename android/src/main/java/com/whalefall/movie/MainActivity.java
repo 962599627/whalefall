@@ -621,17 +621,29 @@ public final class MainActivity extends Activity {
 
  /** 1.9.460：日志系统带版本信息，避免"用旧包测试新代码"的误判。 */
  private void logBuildStamp() {
+ // 1.9.462：原来用 prefs 字段（onCreate 早期可能为 null）→ 抛异常被吞，
+ // 导致日志里永远没有 Build 行、崩溃记录永远显示「崩溃版本: 未知」。
+ // 改为直接用 getSharedPreferences，且日志优先输出。
+ try {
+ int code = 0;
+ String ver = "?";
  try {
  android.content.pm.PackageInfo pi =
  getPackageManager().getPackageInfo(getPackageName(), 0);
- String ver = pi.versionName;
- int code = pi.versionCode;
- prefs.edit()
- .putString("session_version", ver + "/" + code)
- .apply();
+ ver = pi.versionName;
+ code = pi.versionCode;
+ } catch (Throwable ignored) {
+ }
  AppLog.i(
  "Build",
  "version=" + ver + " code=" + code + " sdk=" + android.os.Build.VERSION.SDK_INT);
+ try {
+ getSharedPreferences("movie", android.content.Context.MODE_PRIVATE)
+ .edit()
+ .putString("session_version", ver + "/" + code)
+ .apply();
+ } catch (Throwable ignored) {
+ }
  } catch (Throwable ignored) {
  }
  }
