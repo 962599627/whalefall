@@ -1464,7 +1464,14 @@ public final class GlobalSearchScreen implements AutoCloseable {
  boolean aggregate = aggregateEnabled();
  if (!filtering() && aggregate) {
  // 1.9.27：全部视图用跨源合并去重后的列表
- List<Merged> mergedList = buildMerged();
+ List<Merged> mergedList;
+ // 1.9.451：聚合合并异常时降级为空列表并记录，不再整页闪退
+ try {
+ mergedList = buildMerged();
+ } catch (Throwable error) {
+ AppLog.w("SearchAgg", "buildMerged failed, fallback empty", error);
+ mergedList = new java.util.ArrayList<>();
+ }
  int[] state = {0, 0, 0};
  for (Merged merged : mergedList) {
  String key = "merged:" + merged.norm;

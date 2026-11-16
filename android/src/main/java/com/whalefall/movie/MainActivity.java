@@ -604,6 +604,14 @@ public final class MainActivity extends Activity {
  final Thread main = android.os.Looper.getMainLooper().getThread();
  Thread.setDefaultUncaughtExceptionHandler(
  (thread, error) -> {
+ // 1.9.451：任何未捕获异常都先落日志，避免「闪退但没有任何记录」
+ try {
+ AppLog.w(
+ "Crash",
+ "uncaught thread=" + (thread == null ? "?" : thread.getName()),
+ error);
+ } catch (Throwable ignored) {
+ }
  boolean bgPlugin =
  isPluginBackgroundCrash(thread, error, main)
  || (thread != null
