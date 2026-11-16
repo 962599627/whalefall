@@ -2564,7 +2564,32 @@ final class MobileShell {
  } catch (Throwable ignored) {
  }
  },
- 120);
+ 260);
+ // 1.9.488：再补一次（选项行可能在上一次恢复之后才重建完成）
+ a.ui.postDelayed(
+ () -> {
+ try {
+ View t3 = null;
+ if (homeFilterOptionRow != null && keepLabel != null && !keepLabel.isEmpty()) {
+ for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
+ View c = homeFilterOptionRow.getChildAt(i);
+ if (c instanceof android.widget.TextView) {
+ CharSequence tx = ((android.widget.TextView) c).getText();
+ if (tx != null && keepLabel.contentEquals(tx) && c.isShown() && c.isFocusable()) {
+ t3 = c;
+ break;
+ }
+ }
+ }
+ }
+ if (t3 == null) return;
+ t3.setFocusableInTouchMode(true);
+ boolean ok2 = t3.requestFocus();
+ AppLog.i("FilterFocus", "after-apply-retry ok=" + ok2);
+ } catch (Throwable ignored) {
+ }
+ },
+ 520);
  AppLog.i(
  "Filter",
  "panel keep after apply defs="
@@ -3078,6 +3103,22 @@ final class MobileShell {
  bg.setColor(active ? Skin.ACCENT_STRONG : 0x14ffffff);
  bg.setStroke(a.dp(1), active ? (0x66 << 24) | (Skin.ACCENT_STRONG & 0xffffff) : 0x1affffff);
  chip.setBackground(bg);
+ // 1.9.488：选中项用实心填充并在焦点变化后重新套用（焦点环会覆盖背景，导致"只有字变色"）
+ if (active) {
+ try {
+ final android.graphics.drawable.GradientDrawable act =
+ new android.graphics.drawable.GradientDrawable();
+ act.setCornerRadius(a.dp(999));
+ act.setColor(Skin.ACCENT_STRONG);
+ act.setStroke(a.dp(1), 0xffffffff);
+ final Runnable applyAct = () -> chip.setBackground(act);
+ applyAct.run();
+ chip.setOnFocusChangeListener(
+ (v, f) -> {
+ if (!f) v.post(applyAct);
+ });
+ } catch (Throwable ignored) {
+ }
  // 1.9.416：选项补焦点环，遥控移动可见
  try {
  TvNav.focusRing(a, chip, 999);
