@@ -730,26 +730,6 @@ public final class MainActivity extends Activity {
  static volatile boolean filterPanelOpen;
 
  /** 1.9.489：面板展开且焦点跑到导航/丢失时，把焦点拉回筛选标签（输入层硬守卫）。 */
- /** 1.9.502：按 tag 前缀查找可聚焦视图（详情页输入层跳转用）。 */
- private static View findByTagPrefixLocal(View view, String prefix) {
- try {
- if (view == null) return null;
- if (view.getTag() instanceof String
- && ((String) view.getTag()).startsWith(prefix)
- && view.isShown()
- && view.isFocusable()) return view;
- if (view instanceof ViewGroup) {
- ViewGroup g = (ViewGroup) view;
- for (int i = 0; i < g.getChildCount(); i++) {
- View found = findByTagPrefixLocal(g.getChildAt(i), prefix);
- if (found != null) return found;
- }
- }
- } catch (Throwable ignored) {
- }
- return null;
- }
-
  private boolean redirectFocusIntoFilterPanel() {
  try {
  if (!filterPanelOpen || root == null) return false;
@@ -4428,59 +4408,6 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
- // 1.9.503：小窗态焦点困在 mini-* 上时，允许方向键回到详情页
- if (event.getAction() == KeyEvent.ACTION_DOWN
- && (miniMode || overlayMiniActive)) {
- try {
- View f = getCurrentFocus();
- String ft = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
- StringBuilder sb = new StringBuilder();
- int code = event.getKeyCode();
- boolean dir =
- code == KeyEvent.KEYCODE_DPAD_DOWN
- || code == KeyEvent.KEYCODE_DPAD_UP
- || code == KeyEvent.KEYCODE_DPAD_LEFT
- || code == KeyEvent.KEYCODE_DPAD_RIGHT;
- if (ft.startsWith("mini-") && dir) {
- View t = null;
- if (code == KeyEvent.KEYCODE_DPAD_UP)
- t = root.findViewWithTag("detail-back");
- if (t == null) t = root.findViewWithTag("detail-hero");
- if (t == null) t = findByTagPrefixLocal(root, "detail-line:");
- if (t != null) {
- t.setFocusableInTouchMode(true);
- if (t.requestFocus()) {
- AppLog.i("TvFocus", "mini escape key=" + code + " to=" + t.getTag());
- return true;
- }
- }
- }
- } catch (Throwable ignored) {
- }
- }
- // 1.9.502：详情页顶部「返回/收藏」按 ↓ 直连内容区（小窗态也生效，
- // 之前放在详情页内部监听，返回小窗后会被 player/mini 的按键处理链绕过）
- if (event.getAction() == KeyEvent.ACTION_DOWN
- && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) {
- try {
- View f = getCurrentFocus();
- String ft = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
- if (ft.equals("detail-back") || ft.equals("detail-favorite")) {
- View target = root == null ? null : root.findViewWithTag("detail-hero");
- if (target == null) target = root == null ? null : root.findViewWithTag("detail-play");
- if (target == null) target = findByTagPrefixLocal(root, "detail-line:");
- if (target == null) target = findByTagPrefixLocal(root, "detail-act");
- if (target != null) {
- target.setFocusableInTouchMode(true);
- if (target.requestFocus()) {
- AppLog.i("TvFocus", "detail down direct from=" + ft + " to=" + target.getTag());
- return true;
- }
- }
- }
- } catch (Throwable ignored) {
- }
- }
  // 1.9.489：筛选面板展开时，先把焦点从导航拉回标签（不消费按键，继续正常处理）
  if (event.getAction() == KeyEvent.ACTION_DOWN) {
  try {
