@@ -143,6 +143,19 @@ def main():
     run(exe(JDK/'bin','javac'),'-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-classpath',os.pathsep.join(str(p) for p in [ANDROID,*dependencies]),'-d',BUILD/'classes',*sources)
     with zipfile.ZipFile(BUILD/'classes.jar','w',zipfile.ZIP_DEFLATED) as z:
         for p in (BUILD/'classes').rglob('*.class'): z.write(p,p.relative_to(BUILD/'classes').as_posix())
+    # 1.9.475：手机端禁止 R8 —— 实测（470/472/473）默认优化、-dontoptimize、
+    # 仅裁剪三种 R8 配置都会在加载 spider 插件时触发系统 WebView 原生崩溃
+    # （ApplicationExitInfo: CRASH_NATIVE desc=crash），非 R8 构建完全正常。
+    # TV 端不加载这些插件，仍可用 R8。
+    if (
+        os.environ.get('MARCOMOVIE_R8', '').strip() in ('1', 'true', 'yes')
+        and os.environ.get('MARCOMOVIE_MOBILE_ABIS', '').strip()
+        and os.environ.get('MARCOMOVIE_ALLOW_R8_MOBILE', '').strip() not in ('1', 'true', 'yes')
+    ):
+        raise RuntimeError(
+            '手机端不允许 R8（会导致插件加载原生崩溃）。'
+            '如确需试错，设置 MARCOMOVIE_ALLOW_R8_MOBILE=1。'
+        )
     if os.environ.get('MARCOMOVIE_R8','').strip() in ('1','true','yes'):
         r8jar = ROOT/'tools/r8.jar'
         if not r8jar.exists():
