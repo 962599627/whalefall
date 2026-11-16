@@ -4428,6 +4428,36 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
+ // 1.9.503：小窗态焦点困在 mini-* 上时，允许方向键回到详情页
+ if (event.getAction() == KeyEvent.ACTION_DOWN
+ && (miniMode || overlayMiniActive)) {
+ try {
+ View f = getCurrentFocus();
+ String ft = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ StringBuilder sb = new StringBuilder();
+ int code = event.getKeyCode();
+ boolean dir =
+ code == KeyEvent.KEYCODE_DPAD_DOWN
+ || code == KeyEvent.KEYCODE_DPAD_UP
+ || code == KeyEvent.KEYCODE_DPAD_LEFT
+ || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+ if (ft.startsWith("mini-") && dir) {
+ View t = null;
+ if (code == KeyEvent.KEYCODE_DPAD_UP)
+ t = root.findViewWithTag("detail-back");
+ if (t == null) t = root.findViewWithTag("detail-hero");
+ if (t == null) t = findByTagPrefixLocal(root, "detail-line:");
+ if (t != null) {
+ t.setFocusableInTouchMode(true);
+ if (t.requestFocus()) {
+ AppLog.i("TvFocus", "mini escape key=" + code + " to=" + t.getTag());
+ return true;
+ }
+ }
+ }
+ } catch (Throwable ignored) {
+ }
+ }
  // 1.9.502：详情页顶部「返回/收藏」按 ↓ 直连内容区（小窗态也生效，
  // 之前放在详情页内部监听，返回小窗后会被 player/mini 的按键处理链绕过）
  if (event.getAction() == KeyEvent.ACTION_DOWN
@@ -4436,7 +4466,8 @@ public final class MainActivity extends Activity {
  View f = getCurrentFocus();
  String ft = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
  if (ft.equals("detail-back") || ft.equals("detail-favorite")) {
- View target = root == null ? null : root.findViewWithTag("detail-play");
+ View target = root == null ? null : root.findViewWithTag("detail-hero");
+ if (target == null) target = root == null ? null : root.findViewWithTag("detail-play");
  if (target == null) target = findByTagPrefixLocal(root, "detail-line:");
  if (target == null) target = findByTagPrefixLocal(root, "detail-act");
  if (target != null) {
