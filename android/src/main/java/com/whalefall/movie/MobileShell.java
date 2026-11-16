@@ -2752,11 +2752,20 @@ final class MobileShell {
  /** 1.9.492：只更新分类 chip 的选中样式，不重建行（保住焦点）。 */
  private void updateCategoryChipStyles(String activeCatId) {
  try {
- if (categoryChips == null) return;
- for (View chip : categoryChips) {
- if (chip == null) continue;
- String tag = chip.getTag() == null ? "" : String.valueOf(chip.getTag());
+ if (a.root == null) return;
+ java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+ q.push(a.root);
+ while (!q.isEmpty()) {
+ View v = q.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
+ }
+ String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
+ if (!tag.startsWith("home-cat:")) continue;
  boolean active = tag.equals("home-cat:" + activeCatId);
+ if (!(v instanceof android.widget.TextView)) continue;
+ android.widget.TextView chip = (android.widget.TextView) v;
  if (active) {
  android.graphics.drawable.GradientDrawable sel =
  new android.graphics.drawable.GradientDrawable();
@@ -2764,16 +2773,13 @@ final class MobileShell {
  sel.setColor(Skin.ACCENT_STRONG);
  sel.setStroke(a.dp(2), 0xffffffff);
  chip.setBackground(sel);
- if (chip instanceof android.widget.TextView)
- ((android.widget.TextView) chip).setTextColor(MainActivity.DARK);
- ((android.widget.TextView) chip).setTypeface(null, android.graphics.Typeface.BOLD);
+ chip.setTextColor(MainActivity.DARK);
+ chip.setTypeface(null, android.graphics.Typeface.BOLD);
  homeActiveCategoryChip = chip;
  } else {
  chip.setBackground(null);
- if (chip instanceof android.widget.TextView) {
- ((android.widget.TextView) chip).setTextColor(Skin.TEXT_SECONDARY_T);
- ((android.widget.TextView) chip).setTypeface(null, android.graphics.Typeface.NORMAL);
- }
+ chip.setTextColor(Skin.TEXT_SECONDARY_T);
+ chip.setTypeface(null, android.graphics.Typeface.NORMAL);
  }
  }
  AppLog.i("FilterFocus", "category styles updated active=" + activeCatId);
