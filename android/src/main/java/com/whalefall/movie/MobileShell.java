@@ -2520,6 +2520,7 @@ final class MobileShell {
  // 1.9.479：只刷新下面的内容（不整页 loading）
  quietReload = true;
  if (homeFilterApply != null) homeFilterApply.run();
+ a.ui.postDelayed(() -> alignFilterPanel(), 260);
  // 1.9.479：刷新后把焦点还给刚点的选项（找不到则回到该维度标签）
  final String keepLabel = choice == null ? "" : choice.label;
  final String keepDim = def.dimension;
@@ -2580,6 +2581,28 @@ final class MobileShell {
  lm.scrollToPositionWithOffset(anchorPos, anchorOffset);
  },
  450);
+ }
+
+ /**
+ * 1.9.481：把滚动位置对齐到筛选面板（分类行+筛选标签+内容首行同时可见），
+ * 而不是跳到页顶或停在页面中段。
+ */
+ private void alignFilterPanel() {
+ try {
+ if (homeRecyclerRef == null) return;
+ if (homeFilterPanel == null || homeFilterPanel.getVisibility() != View.VISIBLE) {
+ homeRecyclerRef.scrollToPosition(0);
+ return;
+ }
+ int[] panelPos = new int[2];
+ int[] listPos = new int[2];
+ homeFilterPanel.getLocationOnScreen(panelPos);
+ homeRecyclerRef.getLocationOnScreen(listPos);
+ int dy = panelPos[1] - listPos[1] - a.dp(56); // 上方留出分类行高度
+ if (dy != 0) homeRecyclerRef.scrollBy(0, dy);
+ AppLog.i("FilterFocus", "align panel dy=" + dy);
+ } catch (Throwable ignored) {
+ }
  }
 
  /** 1.9.35：同分类点击循环：第二次一次性展开 L2+L3，第三次收起；展开过程零加载、零跳顶。 */
@@ -3308,16 +3331,8 @@ final class MobileShell {
  boolean liveHasFilters = hasMobileFiltersFor(catId);
  if (!catId.equals(selectedCategoryId)) {
  AppLog.i("Filter", "tap state=select category=" + catId);
- // 1.9.480：切换分类后回到顶部，避免停在页面中段（分类行被推出屏幕）
- a.ui.postDelayed(
- () -> {
- try {
- if (homeRecyclerRef != null)
- homeRecyclerRef.scrollToPosition(0);
- } catch (Throwable ignored) {
- }
- },
- 320);
+ // 1.9.481：切分类后滚动到「分类行+筛选面板+内容首行」都可见的位置
+ a.ui.postDelayed(() -> alignFilterPanel(), 320);
  collapseMobileFilterUi();
  selectedCategoryId = catId;
  selectedFilters.clear();
