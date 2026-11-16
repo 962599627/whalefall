@@ -2861,9 +2861,14 @@ final class MobileShell {
  }
  // 1.9.483：同步恢复焦点——post 版本会留出一帧空窗，UiAudit(focus-none) 会趁虚把焦点给 nav-home
  try {
- String syncWant = homeOpenTagDim == null || homeOpenTagDim.isEmpty()
- ? null
- : "home-filter-tag:" + homeOpenTagDim;
+ // 1.9.486：只有焦点真的丢了才恢复标签；否则会把下拉选项的焦点抢回标签，导致选项选不上
+ View cur = a.getCurrentFocus();
+ boolean hasFocus =
+ cur != null && cur.isAttachedToWindow() && cur.isShown();
+ String syncWant =
+ !hasFocus && homeOpenTagDim != null && !homeOpenTagDim.isEmpty()
+ ? "home-filter-tag:" + homeOpenTagDim
+ : null;
  if (syncWant != null && homeFilterTagRow != null) {
  for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
  View c = homeFilterTagRow.getChildAt(i);
