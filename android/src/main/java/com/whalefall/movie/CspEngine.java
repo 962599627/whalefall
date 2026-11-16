@@ -76,11 +76,6 @@ public final class CspEngine implements SourceEngine {
  }
  pluginSha256 = digest(artifact, "SHA-256");
  // 1.9.475：插件限流移除（根因是 R8 构建，不是插件数量）
- catch (IOException throttled) {
- throw throttled;
- } catch (Throwable ignored) {
- }
- }
  DexClassLoader loader = loader(app, artifact, pluginSha256);
  pluginLock = new Object();
  try (InputStream resource = loader.getResourceAsStream("classes.dex")) {
