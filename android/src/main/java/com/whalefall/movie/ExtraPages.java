@@ -501,13 +501,26 @@ final class ExtraPages {
  a.gap(body, 14);
  LinearLayout actions = a.row();
  actions.setGravity(Gravity.CENTER_VERTICAL);
- // 1.9.55：复制完整堆栈 + 最近运行日志
- final String copyText = content + "\n\n--- recent app log ---\n" + AppLog.dump();
+ // 1.9.461：复制内容与页面显示完全一致（原来复制时又拼了当前进程实时日志，行数对不上）
+ final String copyText = content;
  Button copy =
  a.button(
- "复制日志",
+ "复制崩溃记录",
  "crash-copy",
- () -> copyText(a, copyText, "崩溃日志"));
+ () -> copyText(a, copyText, "崩溃记录"));
+ Button copyLive =
+ a.button(
+ "复制当前日志",
+ "crash-copy-live",
+ () ->
+ copyText(
+ a,
+ content + "\n\n--- 当前进程日志 ---\n" + AppLog.dump(),
+ "当前日志"));
+ LinearLayout.LayoutParams copyLiveLp =
+ new LinearLayout.LayoutParams(0, a.dp(a.isTvDevice() ? 48 : 44), 1f);
+ copyLiveLp.rightMargin = a.dp(8);
+ actions.addView(copyLive, copyLiveLp);
  LinearLayout.LayoutParams copyLp =
  new LinearLayout.LayoutParams(0, a.dp(a.isTvDevice() ? 48 : 44), 1f);
  copyLp.rightMargin = a.dp(8);
