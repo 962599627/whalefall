@@ -3025,6 +3025,11 @@ final class MobileShell {
  } catch (Throwable ignored) {
  }
  homeFilterOptionRow.addView(chip, lp);
+ // 1.9.480：选项统一 OK 保险（能聚焦但按 OK 无反应的问题）
+ try {
+ a.ensureOkClick(chip);
+ } catch (Throwable ignored) {
+ }
  count++;
  if (count == 1) chip.requestFocus();
  }
@@ -3293,6 +3298,16 @@ final class MobileShell {
  boolean liveHasFilters = hasMobileFiltersFor(catId);
  if (!catId.equals(selectedCategoryId)) {
  AppLog.i("Filter", "tap state=select category=" + catId);
+ // 1.9.480：切换分类后回到顶部，避免停在页面中段（分类行被推出屏幕）
+ a.ui.postDelayed(
+ () -> {
+ try {
+ if (homeRecyclerRef != null)
+ homeRecyclerRef.scrollToPosition(0);
+ } catch (Throwable ignored) {
+ }
+ },
+ 320);
  collapseMobileFilterUi();
  selectedCategoryId = catId;
  selectedFilters.clear();
