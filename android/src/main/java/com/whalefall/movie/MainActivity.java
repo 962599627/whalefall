@@ -1340,6 +1340,7 @@ public final class MainActivity extends Activity {
  // 让 设置→崩溃记录 能显示「上次运行异常结束」而不是空的。
  logBuildStamp();
  detectAbnormalExit();
+ CrashSites.blockLastChecking(this);
  SafeMode.installCrashHandler(getApplication());
  SafeMode.onLaunch(getApplication());
  android.util.DisplayMetrics rawScreen = new android.util.DisplayMetrics();

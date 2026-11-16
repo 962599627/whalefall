@@ -379,10 +379,19 @@ final class SourceCheckScreen {
  final java.util.concurrent.atomic.AtomicInteger remaining =
  new java.util.concurrent.atomic.AtomicInteger(order.size());
  for (final Result result : order) {
+ // 1.9.467：崩溃源黑名单跳过（避免反复原生崩溃）
+ if (CrashSites.blocked(a, result.site.key)) {
+ AppLog.i("SourceCheck", "skip blocked site=" + result.site.key);
+ result.status = "失败";
+ result.error = "已跳过（该源上次导致崩溃）";
+ if (remaining.decrementAndGet() == 0) executor.shutdown();
+ continue;
+ }
  executor.execute(
  () -> {
  try {
  if (cancelled[0]) return;
+ CrashSites.markChecking(a, result.site.key);
  long start = System.currentTimeMillis();
  String status;
  String error = "";
@@ -413,6 +422,7 @@ final class SourceCheckScreen {
  status = "失效";
  error = failure.getClass().getSimpleName();
  }
+ CrashSites.clearChecking(a);
  result.status = status;
  result.error = error;
  AppLog.i(
