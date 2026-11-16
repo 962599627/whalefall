@@ -22,6 +22,9 @@ final class TvNav {
  AUTO_FIX = enabled;
  }
 
+ /** 1.9.484：最近一次真实焦点 tag，焦点丢失时优先恢复它（而不是默认给导航栏）。 */
+ static String lastFocusedTag = "";
+
  static View ensureFocus(MainActivity a, String page, String... preferredTags) {
  try {
  return ensureFocusInner(a, page, preferredTags);
@@ -36,6 +39,20 @@ final class TvNav {
  if (a == null || a.root == null) return null;
  View current = a.getCurrentFocus();
  if (current != null && current.isAttachedToWindow() && current.isShown()) return current;
+ // 1.9.484：先尝试恢复上一次焦点（标签/选项/卡片），避免焦点空窗被给到 nav-home
+ try {
+ if (lastFocusedTag != null && !lastFocusedTag.isEmpty()) {
+ View restored = a.root.findViewWithTag(lastFocusedTag);
+ if (restored != null && restored.isShown() && restored.isFocusable()) {
+ restored.setFocusableInTouchMode(true);
+ if (restored.requestFocus()) {
+ AppLog.i("TvNav", "ensureFocus restore tag=" + lastFocusedTag + " page=" + page);
+ return restored;
+ }
+ }
+ }
+ } catch (Throwable ignored) {
+ }
  View first = null;
  for (String tag : preferredTags) {
  first = a.root.findViewWithTag(tag);
