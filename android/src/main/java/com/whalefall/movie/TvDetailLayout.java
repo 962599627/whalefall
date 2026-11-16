@@ -1296,6 +1296,37 @@ final class TvDetailLayout {
  }
 
  private static void focusFirstDetail(MainActivity a, String reason) {
+ // 1.9.500：顶部「返回 / 收藏」按钮与下方内容区串链（原来上下断开，按 ↓ 下不去）
+ try {
+ View back = a.root.findViewWithTag("detail-back");
+ View fav = a.root.findViewWithTag("detail-favorite");
+ View contentFirst = a.root.findViewWithTag("detail-play");
+ if (contentFirst == null) contentFirst = a.root.findViewWithTag("detail-intro-chip");
+ if (contentFirst == null) contentFirst = findByTagPrefix(a.root, "detail-line:");
+ if (contentFirst == null) contentFirst = findByTagPrefix(a.root, "detail-ep:");
+ if (back != null) {
+ if (back.getId() == View.NO_ID) back.setId(View.generateViewId());
+ back.setNextFocusLeftId(back.getId());
+ if (fav != null) {
+ if (fav.getId() == View.NO_ID) fav.setId(View.generateViewId());
+ back.setNextFocusRightId(fav.getId());
+ fav.setNextFocusLeftId(back.getId());
+ fav.setNextFocusRightId(fav.getId());
+ }
+ if (contentFirst != null) {
+ if (contentFirst.getId() == View.NO_ID)
+ contentFirst.setId(View.generateViewId());
+ back.setNextFocusDownId(contentFirst.getId());
+ if (fav != null) fav.setNextFocusDownId(contentFirst.getId());
+ contentFirst.setNextFocusUpId(back.getId());
+ }
+ AppLog.i(
+ "TvFocus",
+ "detail topbar wired down="
+ + (contentFirst == null ? "null" : String.valueOf(contentFirst.getTag())));
+ }
+ } catch (Throwable ignored) {
+ }
  View first = firstDetailFocus(a);
  if (first == null) {
  AppLog.i("TvFocus", "page=detail first=none reason=" + reason);
