@@ -4345,6 +4345,12 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
+ // 1.9.484：记录最近焦点 tag，焦点空窗时可恢复（避免被兜底给 nav-home）
+ try {
+ View lf = getCurrentFocus();
+ if (lf != null && lf.getTag() != null) TvNav.lastFocusedTag = String.valueOf(lf.getTag());
+ } catch (Throwable ignored) {
+ }
  // 1.9.359：TV 小窗存在时，方向键从详情区回到小窗中央播放按钮（焦点兜底）
  try {
  if (miniMode
