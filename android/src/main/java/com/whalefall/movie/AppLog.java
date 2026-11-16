@@ -86,13 +86,18 @@ final class AppLog {
  }
 
  static String dump() {
- List<String> snapshot = entries();
- StringBuilder out = new StringBuilder(snapshot.size() * 64);
- for (int i = 0; i < snapshot.size(); i++) {
- if (i > 0) out.append('\n');
- out.append(snapshot.get(i));
+ // 1.9.476：优先返回测试日志文件全文（与崩溃记录同一数据源）。
+ // 原来只 dump 200 行内存环形缓冲，和文件内容行数对不上。
+ try {
+ String fileText = TestModeLog.readAll();
+ if (fileText != null && !fileText.trim().isEmpty()) return fileText;
+ } catch (Throwable ignored) {
  }
+ synchronized (ENTRIES) {
+ StringBuilder out = new StringBuilder();
+ for (String line : ENTRIES) out.append(line).append('\n');
  return out.toString();
+ }
  }
 
  static void clear() {

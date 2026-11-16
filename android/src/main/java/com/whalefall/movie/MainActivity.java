@@ -674,7 +674,11 @@ public final class MainActivity extends Activity {
  raf.seek(start);
  byte[] buf = new byte[(int) (len - start)];
  raf.readFully(buf);
- sb.append(new String(buf, java.nio.charset.StandardCharsets.UTF_8));
+ String chunk = new String(buf, java.nio.charset.StandardCharsets.UTF_8);
+ // 1.9.476：从中间截取会切半行，往前跳到第一个换行之后
+ int nl = chunk.indexOf('\n');
+ if (start > 0L && nl >= 0 && nl + 1 < chunk.length()) chunk = chunk.substring(nl + 1);
+ sb.append(chunk);
  } catch (Throwable ignored) {
  }
  }
@@ -690,7 +694,10 @@ public final class MainActivity extends Activity {
  for (android.app.ApplicationExitInfo info : exits) {
  if (info == null) continue;
  long when = info.getTimestamp();
- if (when < ts - 5_000L) continue;
+ // 1.9.476：只保留本次崩溃会话之后的记录，避免混入历史退出原因
+ long sessionStart = sp.getLong("session_start", 0L);
+ long floor = Math.max(sessionStart > 0L ? sessionStart : 0L, ts);
+ if (when < floor - 60_000L) continue;
  sb.append("\n[系统退出原因] reason=")
  .append(exitReasonName(info.getReason()))
  .append(" status=")
@@ -713,6 +720,7 @@ public final class MainActivity extends Activity {
  sp.edit()
  .putBoolean("session_clean", false)
  .putLong("session_ts", System.currentTimeMillis())
+ .putLong("session_start", System.currentTimeMillis())
  .apply();
  } catch (Throwable ignored) {
  }

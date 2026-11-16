@@ -74,7 +74,31 @@ final class TestModeLog {
     }
   }
 
-  static String dump() {
+  /** 1.9.476：读取测试日志文件全文（最多 2MB），供崩溃记录/复制使用。 */
+ static String readAll() {
+ try {
+ if (file == null || !file.isFile()) return null;
+ if (file.length() > MAX_BYTES) return null;
+ byte[] buf = new byte[(int) file.length()];
+ try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+ int off = 0;
+ while (off < buf.length) {
+ int n = in.read(buf, off, buf.length - off);
+ if (n <= 0) break;
+ off += n;
+ }
+ return off == buf.length
+ ? new String(buf, java.nio.charset.StandardCharsets.UTF_8)
+ : null;
+ } catch (Throwable ignored) {
+ return null;
+ }
+ } catch (Throwable ignored) {
+ return null;
+ }
+ }
+
+ static String dump() {
     synchronized (LOCK) {
       StringBuilder out = new StringBuilder(LINES.size() * 64);
       for (String line : LINES) out.append(line).append('\n');
