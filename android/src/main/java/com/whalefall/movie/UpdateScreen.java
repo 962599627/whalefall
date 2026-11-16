@@ -529,11 +529,8 @@ final class UpdateScreen {
  android.os.Environment.DIRECTORY_DOWNLOADS),
  "鲸落");
  if (pubDir.exists() || pubDir.mkdirs()) {
- String ver =
- updates.available == null || updates.available.version == null
- ? "update"
- : updates.available.version;
- java.io.File dst = new java.io.File(pubDir, "WhaleFall-" + ver + ".apk");
+ // 静态方法里不能取 updates，直接用下载文件名（已含版本）
+ java.io.File dst = new java.io.File(pubDir, installFile.getName());
  if (!dst.exists() || dst.length() != installFile.length()) {
  try (java.io.FileInputStream in =
  new java.io.FileInputStream(installFile);
