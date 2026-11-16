@@ -1344,6 +1344,37 @@ public final class MainActivity extends Activity {
  activeActivity = this;
  initX5Kernel();
  installPluginCrashGuard();
+ // 1.9.485：全局焦点监听——每次焦点转移都记录「从谁到谁 + 来源代码位置」
+ try {
+ if (root != null) {
+ root.getViewTreeObserver()
+ .addOnGlobalFocusChangeListener(
+ (oldFocus, newFocus) -> {
+ try {
+ if (newFocus == null) return;
+ String to =
+ newFocus.getTag() == null ? "null" : String.valueOf(newFocus.getTag());
+ String from =
+ oldFocus == null || oldFocus.getTag() == null
+ ? "null"
+ : String.valueOf(oldFocus.getTag());
+ if (to.equals(from)) return;
+ StackTraceElement[] st = Thread.currentThread().getStackTrace();
+ String who = "";
+ for (int i = 2; i < st.length && i < 8; i++) {
+ String cn = st[i].getClassName();
+ if (cn.contains("whalefall")) {
+ who = cn.substring(cn.lastIndexOf('.') + 1) + "." + st[i].getMethodName();
+ break;
+ }
+ }
+ AppLog.i("FocusTrace", "to=" + to + " from=" + from + " who=" + who);
+ } catch (Throwable ignored) {
+ }
+ });
+ }
+ } catch (Throwable ignored) {
+ }
  // 1.9.456：原生层崩溃（WebView/OOM）不会走 Java 异常handler，这里用「异常退出检测」记录上次现场，
  // 让 设置→崩溃记录 能显示「上次运行异常结束」而不是空的。
  logBuildStamp();
