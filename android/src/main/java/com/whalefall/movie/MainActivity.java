@@ -597,6 +597,28 @@ public final class MainActivity extends Activity {
  private static volatile boolean crashGuardInstalled;
 
  /** 1.9.456：检测上次运行是否异常结束，并写 crash-last.txt 供「崩溃记录」页显示。 */
+ /** 1.9.459：ApplicationExitInfo 原因可读名。 */
+ private static String exitReasonName(int reason) {
+ switch (reason) {
+ case android.app.ApplicationExitInfo.REASON_CRASH:
+ return "CRASH(java)";
+ case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:
+ return "CRASH_NATIVE";
+ case android.app.ApplicationExitInfo.REASON_ANR:
+ return "ANR";
+ case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:
+ return "LOW_MEMORY";
+ case android.app.ApplicationExitInfo.REASON_SIGNALED:
+ return "SIGNALED";
+ case android.app.ApplicationExitInfo.REASON_USER_REQUESTED:
+ return "USER_REQUESTED";
+ case android.app.ApplicationExitInfo.REASON_EXIT_SELF:
+ return "EXIT_SELF";
+ default:
+ return "OTHER(" + reason + ")";
+ }
+ }
+
  private void detectAbnormalExit() {
  try {
  android.content.SharedPreferences sp = getSharedPreferences("movie", MODE_PRIVATE);
@@ -625,6 +647,32 @@ public final class MainActivity extends Activity {
  sb.append(new String(buf, java.nio.charset.StandardCharsets.UTF_8));
  } catch (Throwable ignored) {
  }
+ }
+ // 1.9.459：Android 11+ 可读进程退出历史，能拿到原生崩溃（SIGSEGV/OOM）的真实原因
+ try {
+ if (android.os.Build.VERSION.SDK_INT >= 30) {
+ android.app.ActivityManager am =
+ (android.app.ActivityManager) getSystemService(android.content.Context.ACTIVITY_SERVICE);
+ if (am != null) {
+ java.util.List<android.app.ApplicationExitInfo> exits =
+ am.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
+ if (exits != null) {
+ for (android.app.ApplicationExitInfo info : exits) {
+ if (info == null) continue;
+ long when = info.getTimestamp();
+ if (when < ts - 5_000L) continue;
+ sb.append("\n[系统退出原因] reason=")
+ .append(exitReasonName(info.getReason()))
+ .append(" status=")
+ .append(info.getStatus())
+ .append(" desc=")
+ .append(info.getDescription() == null ? "-" : info.getDescription())
+ .append('\n');
+ }
+ }
+ }
+ }
+ } catch (Throwable ignored) {
  }
  java.io.File out = new java.io.File(getFilesDir(), "crash-last.txt");
  try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
