@@ -893,6 +893,7 @@ public final class GlobalSearchScreen implements AutoCloseable {
  90000L);
  // 1.9.475：限源移除（根因是 R8 构建，与源数量无关）
  coordinator.start(sources, query);
+ }
 
  List<Cms.Video> searchSource(Cms.Site site, String query, List<String> variants)
  throws Exception {
