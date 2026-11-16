@@ -887,11 +887,13 @@ public final class GlobalSearchScreen implements AutoCloseable {
  try {
  boolean agg = a.prefs.getBoolean("search_aggregate_enabled", true);
  // 1.9.454：系统 WebView 下 31 个源会在第 19 个左右崩溃，统一限制 12 个源。
- if (sources != null && sources.size() > 12) {
+ // 1.9.457：现场日志显示崩溃发生在连续加载 12 个源插件（CspEngine init ...Guard）之后，
+ // 属于一次性加载过多 spider 插件（dex/JS）导致的内存/原生问题。降到 6 个源验证。
+ if (sources != null && sources.size() > 6) {
  AppLog.i(
  "SearchAgg",
- "limit sources " + sources.size() + " -> 12 aggregate=" + agg);
- sources = new java.util.ArrayList<>(sources.subList(0, 12));
+ "limit sources " + sources.size() + " -> 6 aggregate=" + agg);
+ sources = new java.util.ArrayList<>(sources.subList(0, 6));
  }
  AppLog.i(
  "SearchAgg",

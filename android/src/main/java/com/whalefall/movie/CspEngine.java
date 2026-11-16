@@ -107,6 +107,14 @@ public final class CspEngine implements SourceEngine {
  }
  }
 
+ /** 1.9.457：多源搜索时逐个加载插件后回收一次，降低内存峰值（现场显示连续 init 后崩溃）。 */
+ static void gcHint() {
+ try {
+ System.gc();
+ } catch (Throwable ignored) {
+ }
+ }
+
  static synchronized DexClassLoader loader(Application app, File artifact, String sha)
  throws Exception { DexClassLoader existing = LOADERS.get(sha);
  if (existing != null) return existing;
