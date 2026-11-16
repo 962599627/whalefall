@@ -2859,6 +2859,24 @@ final class MobileShell {
  View first = homeFilterTagRow.getChildAt(0);
  if (first != null && a.isTvDevice()) first.requestFocus();
  }
+ // 1.9.483：同步恢复焦点——post 版本会留出一帧空窗，UiAudit(focus-none) 会趁虚把焦点给 nav-home
+ try {
+ String syncWant = homeOpenTagDim == null || homeOpenTagDim.isEmpty()
+ ? null
+ : "home-filter-tag:" + homeOpenTagDim;
+ if (syncWant != null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && syncWant.equals(String.valueOf(c.getTag())) && c.isShown() && c.isFocusable()) {
+ c.setFocusableInTouchMode(true);
+ boolean ok = c.requestFocus();
+ AppLog.i("FilterFocus", "sync-restore tag=" + syncWant + " ok=" + ok);
+ break;
+ }
+ }
+ }
+ } catch (Throwable ignored) {
+ }
  // 1.9.449：重建后恢复焦点（优先原维度标签，其次当前打开的选项）
  try {
  a.ui.post(
