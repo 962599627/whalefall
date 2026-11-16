@@ -35,7 +35,7 @@
 -keepclasseswithmembernames class * {
  native <methods>;
 }
--keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod
 # 反射构造/调用的宿主入口
 -keepclassmembers class com.whalefall.movie.CspEngine { *; }
 -keep class com.whalefall.movie.CspEngine$* { *; }
