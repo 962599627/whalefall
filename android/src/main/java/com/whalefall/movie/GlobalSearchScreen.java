@@ -829,9 +829,9 @@ public final class GlobalSearchScreen implements AutoCloseable {
  // 1.9.452：聚合模式同时拉起多个 WebView 源引擎极易在原生层崩（崩溃页无 Java 堆栈）。
  // 这里对聚合搜索限流：并发最多 2，按源分组模式沿用用户设置。
  int searchThreads = a.prefs.getInt(Prefs.SEARCH_THREADS, 6);
- if (a.prefs.getBoolean("search_aggregate_enabled", true)) {
+ // 1.9.454：X5 初始化失败回退系统 WebView 时，多源并发极易原生崩（崩溃页无 Java 堆栈）。
+ // 不论聚合开关，一律限到 2 路并发。
  searchThreads = Math.min(searchThreads, 2);
- }
  SearchCoordinator.configureThreads(searchThreads);
  AppLog.i(
  "SearchAgg",
@@ -886,13 +886,16 @@ public final class GlobalSearchScreen implements AutoCloseable {
  // 聚合时限制为前 12 个源，其余可切换「按来源分组」继续搜；并打印实际源数。
  try {
  boolean agg = a.prefs.getBoolean("search_aggregate_enabled", true);
- if (agg && sources != null && sources.size() > 12) {
+ // 1.9.454：系统 WebView 下 31 个源会在第 19 个左右崩溃，统一限制 12 个源。
+ if (sources != null && sources.size() > 12) {
  AppLog.i(
  "SearchAgg",
- "limit sources " + sources.size() + " -> 12 (aggregate)");
+ "limit sources " + sources.size() + " -> 12 aggregate=" + agg);
  sources = new java.util.ArrayList<>(sources.subList(0, 12));
  }
- AppLog.i("SearchAgg", "start sources=" + (sources == null ? 0 : sources.size()));
+ AppLog.i(
+ "SearchAgg",
+ "start sources=" + (sources == null ? 0 : sources.size()) + " aggregate=" + agg);
  } catch (Throwable ignored) {
  }
  coordinator.start(sources, query);
