@@ -2516,9 +2516,11 @@ final class MobileShell {
  homeSkipFilterAnim = true;
  // 1.9.36 P1：toggle 后立即刷新 L2 标签与已展开的 L3 选中态
  boolean optionsOpen = mobileOptionsVisible();
- // 1.9.493：不再重建标签/选项行（重建=焦点丢失=跳导航），只原地更新样式
- updateFilterTagLabels();
- if (optionsOpen) updateFilterOptionStyles();
+ renderMobileFilterTags();
+ if (optionsOpen) {
+ hideMobileFilterOptions();
+ showMobileFilterOptions(def);
+ }
  if (homeFilterPanel != null) homeFilterPanel.setVisibility(View.VISIBLE);
  // 1.9.479：只刷新下面的内容（不整页 loading）
  quietReload = true;
@@ -2624,8 +2626,6 @@ final class MobileShell {
  * 优先回到筛选标签，其次当前分类 chip。解决"点分类跳右侧主页"。
  */
  private void installHomeFocusGuard() {
- // 1.9.492：守卫互相抢焦点，已停用（根源改为不重建分类行）
- if (true) return;
  if (homeFocusGuardInstalled) return;
  homeFocusGuardInstalled = true;
  try {
@@ -2677,8 +2677,6 @@ final class MobileShell {
  }
 
  private void installFilterFocusGuard() {
- // 1.9.492：守卫互相抢焦点，已停用
- if (true) return;
  if (filterFocusGuardInstalled) return;
  filterFocusGuardInstalled = true;
  try {
@@ -2743,124 +2741,6 @@ final class MobileShell {
  } catch (Throwable ignored) {
  }
  });
- } catch (Throwable ignored) {
- }
- }
-
- /** 1.9.492：只更新分类 chip 的选中样式，不重建行（保住焦点）。 */
- /** 1.9.493：原地更新筛选标签文字/颜色（不重建行，保住焦点）。 */
- private void updateFilterTagLabels() {
- try {
- if (homeFilterTagRow == null) return;
- java.util.List<VideoFilters.Definition> defs = mobileFilterDefinitions();
- for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
- View wrap = homeFilterTagRow.getChildAt(i);
- if (!(wrap instanceof android.view.ViewGroup)) continue;
- android.view.ViewGroup wg = (android.view.ViewGroup) wrap;
- for (int j = 0; j < wg.getChildCount(); j++) {
- View c = wg.getChildAt(j);
- String tag = c.getTag() == null ? "" : String.valueOf(c.getTag());
- if (!tag.startsWith("home-filter-tag:") || !(c instanceof android.widget.TextView)) continue;
- android.widget.TextView chip = (android.widget.TextView) c;
- String dim = tag.substring("home-filter-tag:".length());
- VideoFilters.Definition def = null;
- for (VideoFilters.Definition d : defs) {
- if (d.dimension.equals(dim)) {
- def = d;
- break;
- }
- }
- if (def == null) continue;
- String value = selectedFilters.get(dim);
- boolean active = value != null && !value.isEmpty();
- chip.setText(
- active
- ? VideoFilters.displayLabel(def) + " · " + def.labelFor(value)
- : VideoFilters.displayLabel(def));
- chip.setTextColor(active ? UiTokens.ACCENT_SOFT : Skin.TEXT_SECONDARY_T);
- chip.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
- }
- }
- } catch (Throwable ignored) {
- }
- }
-
- /** 1.9.493：原地更新下拉选项选中样式（不重建行，保住焦点）。 */
- private void updateFilterOptionStyles() {
- try {
- if (homeFilterOptionRow == null || homeOpenTagDim == null) return;
- String joined = selectedFilters.get(homeOpenTagDim);
- java.util.Set<String> values = filterValueSet(joined);
- for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
- View c = homeFilterOptionRow.getChildAt(i);
- if (!(c instanceof android.widget.TextView)) continue;
- android.widget.TextView chip = (android.widget.TextView) c;
- CharSequence tx = chip.getText();
- String label = tx == null ? "" : tx.toString();
- boolean active = false;
- for (String v : values) {
- if (v != null && !v.isEmpty()) {
- VideoFilters.Definition def = null;
- try {
- for (VideoFilters.Definition d : mobileFilterDefinitions()) {
- if (d.dimension.equals(homeOpenTagDim)) {
- def = d;
- break;
- }
- }
- } catch (Throwable ignored) {
- }
- if (def != null && label.contentEquals(def.labelFor(v))) active = true;
- }
- }
- if (values.isEmpty() && label.contentEquals("全部")) active = true;
- android.graphics.drawable.GradientDrawable bg =
- new android.graphics.drawable.GradientDrawable();
- bg.setCornerRadius(a.dp(999));
- bg.setColor(active ? Skin.ACCENT_STRONG : 0x14ffffff);
- bg.setStroke(
- a.dp(1), active ? (0x66 << 24) | (Skin.ACCENT_STRONG & 0xffffff) : 0x1affffff);
- chip.setBackground(bg);
- chip.setTextColor(active ? Skin.PINK_ON_FILL_TEXT : Skin.TEXT_PRIMARY_T);
- chip.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
- }
- } catch (Throwable ignored) {
- }
- }
-
- private void updateCategoryChipStyles(String activeCatId) {
- try {
- if (a.root == null) return;
- java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
- q.push(a.root);
- while (!q.isEmpty()) {
- View v = q.pop();
- if (v instanceof android.view.ViewGroup) {
- android.view.ViewGroup g = (android.view.ViewGroup) v;
- for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
- }
- String tag = v.getTag() == null ? "" : String.valueOf(v.getTag());
- if (!tag.startsWith("home-cat:")) continue;
- boolean active = tag.equals("home-cat:" + activeCatId);
- if (!(v instanceof android.widget.TextView)) continue;
- android.widget.TextView chip = (android.widget.TextView) v;
- if (active) {
- android.graphics.drawable.GradientDrawable sel =
- new android.graphics.drawable.GradientDrawable();
- sel.setCornerRadius(a.dp(999));
- sel.setColor(Skin.ACCENT_STRONG);
- sel.setStroke(a.dp(2), 0xffffffff);
- chip.setBackground(sel);
- chip.setTextColor(MainActivity.DARK);
- chip.setTypeface(null, android.graphics.Typeface.BOLD);
- homeActiveCategoryChip = chip;
- } else {
- chip.setBackground(null);
- chip.setTextColor(Skin.TEXT_SECONDARY_T);
- chip.setTypeface(null, android.graphics.Typeface.NORMAL);
- }
- }
- AppLog.i("FilterFocus", "category styles updated active=" + activeCatId);
  } catch (Throwable ignored) {
  }
  }
@@ -3125,23 +3005,14 @@ final class MobileShell {
  LinearLayout.LayoutParams clearLp =
  new LinearLayout.LayoutParams(-2, a.dp(tagHeight));
  clearLp.leftMargin = a.dp(10);
- homeFilterTagRow.addView(clear, clearLp);
- // 1.9.491：把「清除」串进标签行左右链（原来在行尾但没接上，遥控选不到）
+ // 1.9.494：只给「清除」加焦点能力（不动左右链，保证 490 的导航行为不变）
  try {
- if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
- View lastTag = null;
- for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
- View c = homeFilterTagRow.getChildAt(ti);
- if (c != clear && c != null && c.isFocusable()) lastTag = c;
- }
- if (lastTag != null) {
- if (lastTag.getId() == View.NO_ID) lastTag.setId(View.generateViewId());
- lastTag.setNextFocusRightId(clear.getId());
- clear.setNextFocusLeftId(lastTag.getId());
- }
- clear.setNextFocusRightId(clear.getId());
  clear.setFocusable(true);
  clear.setFocusableInTouchMode(true);
+ clear.setClickable(true);
+ clear.setTag("home-filter-clear:tags");
+ if (clear.getId() == View.NO_ID) clear.setId(View.generateViewId());
+ TvNav.focusRing(a, clear, 999);
  } catch (Throwable ignored) {
  }
  homeFilterTagRow.addView(clear, clearLp);
@@ -3683,8 +3554,7 @@ final class MobileShell {
  selectedCategoryId = catId;
  selectedFilters.clear();
  currentPage = 1;
- // 1.9.492：不重建分类行（重建会销毁焦点 → 触发守卫互抢），只更新选中样式
- updateCategoryChipStyles(catId);
+ refreshChips.run();
  loadPage.run();
  return;
  }
