@@ -41,3 +41,8 @@
 -keep class com.whalefall.movie.CspEngine$* { *; }
 -dontwarn com.github.catvod.**
 -dontwarn org.slf4j.**
+
+# 1.9.472: R8 下插件加载/搜索原生崩溃（非 R8 包完全正常，已实测确认）。
+# 类合并（vertical class merging）会把 JNI/反射依赖的类改名或合入宿主类，导致
+# .so 符号解析失败 / 插件反射找不到类 → 原生崩溃。关闭优化即可，同时保留压缩裁剪。
+-dontoptimize

@@ -90,11 +90,11 @@ public final class CspEngine implements SourceEngine {
  INIT_WINDOW_COUNT = 0;
  }
  INIT_WINDOW_COUNT++;
- if (INIT_WINDOW_COUNT > 8) {
+ if (INIT_WINDOW_COUNT > 40) {
  AppLog.i(
  "CspEngine",
  "plugin init throttled count=" + INIT_WINDOW_COUNT + " skip=" + site.api);
- throw new IOException("30秒内插件初始化数超限(8)，已跳过以保护内存");
+ throw new IOException("30秒内插件初始化数超限(40)，已跳过以保护内存");
  }
  } catch (IOException throttled) {
  throw throttled;
