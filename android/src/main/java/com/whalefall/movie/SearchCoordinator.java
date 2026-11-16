@@ -135,7 +135,18 @@ public final class SearchCoordinator implements AutoCloseable {
 
  public synchronized void start(List<Cms.Site> sites, String query) {
  if (closed || !jobs.isEmpty()) throw new IllegalStateException("Search already started");
- for (Cms.Site site : sites) jobs.add(new Job(site, query));
+ // 1.9.463：所有搜索路径最终都走这里，统一限制来源数（避免连续加载十几个插件原生崩溃）
+ int siteCap = 6;
+ java.util.List<Cms.Site> limited = sites;
+ try {
+ if (sites != null && sites.size() > siteCap) {
+ AppLog.i("SearchAgg", "coordinator limit sites " + sites.size() + " -> " + siteCap);
+ limited = new java.util.ArrayList<>(sites.subList(0, siteCap));
+ }
+ } catch (Throwable ignored) {
+ limited = sites;
+ }
+ for (Cms.Site site : limited) jobs.add(new Job(site, query));
  deadline =
  TIMER.schedule(
  () -> {
