@@ -3248,6 +3248,27 @@ final class MobileShell {
  chip.setNextFocusLeftId(chip.getId());
  }
  lastCategoryChip = chip;
+ // 1.9.477：分类 chip 按 ↓ 时——该分类有筛选就先聚焦筛选标签，否则交给默认（进影片网格）
+ final String catIdF = catId;
+ chip.setOnKeyListener(
+ (v, code, event) -> {
+ if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ if (!hasMobileFiltersFor(catIdF)) return false;
+ if (homeFilterTagRow == null) return false;
+ for (int ti = 0; ti < homeFilterTagRow.getChildCount(); ti++) {
+ View tag = homeFilterTagRow.getChildAt(ti);
+ if (tag != null && tag.isFocusable() && tag.isShown()) {
+ tag.setFocusableInTouchMode(true);
+ if (tag.requestFocus()) {
+ AppLog.i("FilterFocus", "chip-down -> tag idx=" + ti + " cat=" + catIdF);
+ return true;
+ }
+ break;
+ }
+ }
+ return false;
+ });
  } catch (Throwable ignored) {
  }
  if (active) homeActiveCategoryChip = chip;
