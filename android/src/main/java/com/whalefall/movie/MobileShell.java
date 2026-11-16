@@ -2865,16 +2865,21 @@ final class MobileShell {
  () -> {
  try {
  View target = null;
+ // 1.9.482：焦点已丢时，用当前展开维度找回标签（原来会聚焦到无 tag 的元素，随后被兜底给主页）
+ String wantTag = keepTag;
+ if (wantTag == null && homeOpenTagDim != null && !homeOpenTagDim.isEmpty()) {
+ wantTag = "home-filter-tag:" + homeOpenTagDim;
+ }
  if (keepTag != null && homeFilterTagRow != null) {
  for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
  View c = homeFilterTagRow.getChildAt(i);
- if (c != null && keepTag.equals(String.valueOf(c.getTag())) && c.isShown()) {
+ if (c != null && wantTag != null && wantTag.equals(String.valueOf(c.getTag())) && c.isShown()) {
  target = c;
  break;
  }
  }
  }
- if (target == null && keepOption && homeFilterOptionRow != null) {
+ if (target == null && keepTag != null && keepOption && homeFilterOptionRow != null) {
  for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
  View c = homeFilterOptionRow.getChildAt(i);
  if (c != null && c.isFocusable() && c.isShown()) {
