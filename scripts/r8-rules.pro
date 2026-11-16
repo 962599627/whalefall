@@ -46,3 +46,8 @@
 # 类合并（vertical class merging）会把 JNI/反射依赖的类改名或合入宿主类，导致
 # .so 符号解析失败 / 插件反射找不到类 → 原生崩溃。关闭优化即可，同时保留压缩裁剪。
 -dontoptimize
+
+# 1.9.473: -dontoptimize 仍 CRASH_NATIVE，说明混淆改名本身破坏了 JNI/反射符号。
+# 只保留「裁剪」（删除未使用代码），关闭优化与混淆；类名方法名保持不变。
+-dontobfuscate
+-keepclasseswithmembers,includedescriptorclasses class * { native <methods>; }
