@@ -630,7 +630,7 @@ public final class MainActivity extends Activity {
  try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
  fos.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
  }
- AppLog.w("Crash", "abnormal exit detected screen=" + screen + " ts=" + ts);
+ AppLog.i("Crash", "abnormal exit detected screen=" + screen + " ts=" + ts);
  }
  sp.edit()
  .putBoolean("session_clean", false)
