@@ -882,6 +882,19 @@ public final class GlobalSearchScreen implements AutoCloseable {
  Prefs.clampSearchTimeoutSeconds(a.prefs.getInt(Prefs.SEARCH_TIMEOUT, 20))
  * 1000L,
  90000L);
+ // 1.9.453：聚合模式一次性拉起全部源（30+ 个 WebView 引擎）会在第 19 个左右原生崩。
+ // 聚合时限制为前 12 个源，其余可切换「按来源分组」继续搜；并打印实际源数。
+ try {
+ boolean agg = a.prefs.getBoolean("search_aggregate_enabled", true);
+ if (agg && sources != null && sources.size() > 12) {
+ AppLog.i(
+ "SearchAgg",
+ "limit sources " + sources.size() + " -> 12 (aggregate)");
+ sources = new java.util.ArrayList<>(sources.subList(0, 12));
+ }
+ AppLog.i("SearchAgg", "start sources=" + (sources == null ? 0 : sources.size()));
+ } catch (Throwable ignored) {
+ }
  coordinator.start(sources, query);
  }
 
