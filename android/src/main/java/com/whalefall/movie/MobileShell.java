@@ -261,6 +261,8 @@ final class MobileShell {
  private boolean quietReload;
  /** 1.9.487：筛选面板焦点守卫（面板展开时禁止焦点跑到右侧导航）。 */
  private boolean filterFocusGuardInstalled;
+ /** 1.9.490：首页焦点守卫安装标记。 */
+ private boolean homeFocusGuardInstalled;
  /** 1.9.458：搜索结果日志节流时间戳。 */
  private long searchFilterLogAt;
  private int currentPage = 1;
@@ -1628,6 +1630,7 @@ final class MobileShell {
  @Override
  public void run() {
  catRow.removeAllViews();
+ installHomeFocusGuard();
  lastCategoryChip = null;
  addCategoryChip(catRow, "推荐", "", this, fetchCategoryPage[0]);
  for (Cms.Category c : currentCategories) {
@@ -2618,6 +2621,61 @@ final class MobileShell {
  * 1.9.487：筛选面板展开期间，焦点一旦落到 nav-* 或丢失，立即抢回筛选标签/选项。
  * 这是"点筛选标签就跳右侧主页"的兜底修复。
  */
+ /**
+ * 1.9.490：首页守卫——分类行/筛选行重建导致焦点落到 nav-* 或 null 时，
+ * 优先回到筛选标签，其次当前分类 chip。解决"点分类跳右侧主页"。
+ */
+ private void installHomeFocusGuard() {
+ if (homeFocusGuardInstalled) return;
+ homeFocusGuardInstalled = true;
+ try {
+ a.root
+ .getViewTreeObserver()
+ .addOnGlobalFocusChangeListener(
+ (oldFocus, newFocus) -> {
+ try {
+ if (a.current == null || !a.current.home) return;
+ String to =
+ newFocus == null || newFocus.getTag() == null
+ ? ""
+ : String.valueOf(newFocus.getTag());
+ if (!(newFocus == null || to.startsWith("nav-"))) return;
+ View target = null;
+ if (homeFilterPanel != null && homeFilterPanel.getVisibility() == View.VISIBLE) {
+ String want =
+ homeOpenTagDim == null || homeOpenTagDim.isEmpty()
+ ? null
+ : "home-filter-tag:" + homeOpenTagDim;
+ if (want != null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && want.equals(String.valueOf(c.getTag())) && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ }
+ if (target == null) target = homeActiveCategoryChip;
+ if (target == null) target = lastCategoryChip;
+ if (target == null) return;
+ final View t = target;
+ AppLog.i("FilterFocus", "home-guard steal-back from=" + to);
+ t.post(
+ () -> {
+ try {
+ t.setFocusableInTouchMode(true);
+ t.requestFocus();
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
+ }
+ }
+
  private void installFilterFocusGuard() {
  if (filterFocusGuardInstalled) return;
  filterFocusGuardInstalled = true;
