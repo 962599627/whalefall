@@ -2626,6 +2626,8 @@ final class MobileShell {
  * 优先回到筛选标签，其次当前分类 chip。解决"点分类跳右侧主页"。
  */
  private void installHomeFocusGuard() {
+ // 1.9.492：守卫互相抢焦点，已停用（根源改为不重建分类行）
+ if (true) return;
  if (homeFocusGuardInstalled) return;
  homeFocusGuardInstalled = true;
  try {
@@ -2677,6 +2679,8 @@ final class MobileShell {
  }
 
  private void installFilterFocusGuard() {
+ // 1.9.492：守卫互相抢焦点，已停用
+ if (true) return;
  if (filterFocusGuardInstalled) return;
  filterFocusGuardInstalled = true;
  try {
@@ -2741,6 +2745,38 @@ final class MobileShell {
  } catch (Throwable ignored) {
  }
  });
+ } catch (Throwable ignored) {
+ }
+ }
+
+ /** 1.9.492：只更新分类 chip 的选中样式，不重建行（保住焦点）。 */
+ private void updateCategoryChipStyles(String activeCatId) {
+ try {
+ if (categoryChips == null) return;
+ for (View chip : categoryChips) {
+ if (chip == null) continue;
+ String tag = chip.getTag() == null ? "" : String.valueOf(chip.getTag());
+ boolean active = tag.equals("home-cat:" + activeCatId);
+ if (active) {
+ android.graphics.drawable.GradientDrawable sel =
+ new android.graphics.drawable.GradientDrawable();
+ sel.setCornerRadius(a.dp(999));
+ sel.setColor(Skin.ACCENT_STRONG);
+ sel.setStroke(a.dp(2), 0xffffffff);
+ chip.setBackground(sel);
+ if (chip instanceof android.widget.TextView)
+ ((android.widget.TextView) chip).setTextColor(MainActivity.DARK);
+ ((android.widget.TextView) chip).setTypeface(null, android.graphics.Typeface.BOLD);
+ homeActiveCategoryChip = chip;
+ } else {
+ chip.setBackground(null);
+ if (chip instanceof android.widget.TextView) {
+ ((android.widget.TextView) chip).setTextColor(Skin.TEXT_SECONDARY_T);
+ ((android.widget.TextView) chip).setTypeface(null, android.graphics.Typeface.NORMAL);
+ }
+ }
+ }
+ AppLog.i("FilterFocus", "category styles updated active=" + activeCatId);
  } catch (Throwable ignored) {
  }
  }
@@ -3563,7 +3599,8 @@ final class MobileShell {
  selectedCategoryId = catId;
  selectedFilters.clear();
  currentPage = 1;
- refreshChips.run();
+ // 1.9.492：不重建分类行（重建会销毁焦点 → 触发守卫互抢），只更新选中样式
+ updateCategoryChipStyles(catId);
  loadPage.run();
  return;
  }
