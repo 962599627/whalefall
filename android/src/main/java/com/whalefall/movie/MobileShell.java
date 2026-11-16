@@ -3025,9 +3025,19 @@ final class MobileShell {
  } catch (Throwable ignored) {
  }
  homeFilterOptionRow.addView(chip, lp);
- // 1.9.480：选项统一 OK 保险（能聚焦但按 OK 无反应的问题）
+ // 1.9.480：选项 OK 保险（能聚焦但按 OK 无反应）
  try {
- a.ensureOkClick(chip);
+ chip.setOnKeyListener(
+ (v, code, event) -> {
+ if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+ || code == android.view.KeyEvent.KEYCODE_ENTER) {
+ AppLog.i("FilterFocus", "option ok tag=" + String.valueOf(v.getTag()));
+ v.performClick();
+ return true;
+ }
+ return false;
+ });
  } catch (Throwable ignored) {
  }
  count++;
