@@ -254,6 +254,9 @@ final class MobileShell {
  private String selectedCategoryId = "";
  /** 1.9.446：分类 chip 创建顺序串左右（回退时丢了这条链）。 */
  private View lastCategoryChip;
+ /** 1.9.478：筛选标签/选项行的左右串链游标（原来只有焦点环，左右靠几何搜索会跳导航）。 */
+ private View lastFilterTagView;
+ private View lastFilterOptionView;
  /** 1.9.458：搜索结果日志节流时间戳。 */
  private long searchFilterLogAt;
  private int currentPage = 1;
@@ -2587,6 +2590,7 @@ final class MobileShell {
  }
 
  void renderMobileFilterTags() {
+ lastFilterTagView = null;
  // 1.9.449：重建前记住当前焦点标签/选项，重建后恢复（内容刷新不再导致焦点丢失）
  final String keepTag;
  final boolean keepOption;
@@ -2720,6 +2724,20 @@ final class MobileShell {
  }
  return false;
  });
+ } catch (Throwable ignored) {
+ }
+ // 1.9.478：标签行内显式左右串链
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ if (lastFilterTagView != null) {
+ if (lastFilterTagView.getId() == View.NO_ID)
+ lastFilterTagView.setId(View.generateViewId());
+ lastFilterTagView.setNextFocusRightId(chip.getId());
+ chip.setNextFocusLeftId(lastFilterTagView.getId());
+ } else {
+ chip.setNextFocusLeftId(chip.getId());
+ }
+ lastFilterTagView = chip;
  } catch (Throwable ignored) {
  }
  homeFilterTagRow.addView(tagWrap, lp);
@@ -2857,6 +2875,7 @@ final class MobileShell {
  homeFilterTagScroll.setVisibility(View.VISIBLE);
  // 1.9.35：所有端单行横滚，chip 32/34dp、按内容宽、圆角 999
  homeFilterOptionRow.removeAllViews();
+ lastFilterOptionView = null;
  homeFilterOptionScroll.setVisibility(View.VISIBLE);
  int chipHeight = a.dp(homeFilterWide ? 34 : 32);
  int padH = a.dp(homeFilterWide ? 12 : 10);
@@ -2942,6 +2961,20 @@ final class MobileShell {
  }
  return false;
  });
+ } catch (Throwable ignored) {
+ }
+ // 1.9.478：选项行内显式左右串链
+ try {
+ if (chip.getId() == View.NO_ID) chip.setId(View.generateViewId());
+ if (lastFilterOptionView != null) {
+ if (lastFilterOptionView.getId() == View.NO_ID)
+ lastFilterOptionView.setId(View.generateViewId());
+ lastFilterOptionView.setNextFocusRightId(chip.getId());
+ chip.setNextFocusLeftId(lastFilterOptionView.getId());
+ } else {
+ chip.setNextFocusLeftId(chip.getId());
+ }
+ lastFilterOptionView = chip;
  } catch (Throwable ignored) {
  }
  homeFilterOptionRow.addView(chip, lp);
