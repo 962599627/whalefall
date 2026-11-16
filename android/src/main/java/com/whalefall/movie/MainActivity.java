@@ -596,6 +596,50 @@ public final class MainActivity extends Activity {
 
  private static volatile boolean crashGuardInstalled;
 
+ /** 1.9.456：检测上次运行是否异常结束，并写 crash-last.txt 供「崩溃记录」页显示。 */
+ private void detectAbnormalExit() {
+ try {
+ android.content.SharedPreferences sp = getSharedPreferences("movie", MODE_PRIVATE);
+ boolean clean = sp.getBoolean("session_clean", true);
+ long ts = sp.getLong("session_ts", 0L);
+ String screen = sp.getString("session_screen", "");
+ if (!clean && ts > 0L) {
+ StringBuilder sb = new StringBuilder();
+ sb.append("上次运行异常结束（原生崩溃 / 被系统回收 / WebView 崩溃）\n");
+ sb.append("时间: ")
+ .append(
+ new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+ .format(new java.util.Date(ts)))
+ .append('\n');
+ sb.append("当时页面: ").append(screen.isEmpty() ? "未知" : screen).append('\n');
+ sb.append("\n最近日志:\n");
+ java.io.File logFile = new java.io.File(getFilesDir(), "test-log.txt");
+ if (logFile.isFile()) {
+ try (java.io.RandomAccessFile raf =
+ new java.io.RandomAccessFile(logFile, "r")) {
+ long len = raf.length();
+ long start = Math.max(0L, len - 8000L);
+ raf.seek(start);
+ byte[] buf = new byte[(int) (len - start)];
+ raf.readFully(buf);
+ sb.append(new String(buf, java.nio.charset.StandardCharsets.UTF_8));
+ } catch (Throwable ignored) {
+ }
+ }
+ java.io.File out = new java.io.File(getFilesDir(), "crash-last.txt");
+ try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+ fos.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ }
+ AppLog.w("Crash", "abnormal exit detected screen=" + screen + " ts=" + ts);
+ }
+ sp.edit()
+ .putBoolean("session_clean", false)
+ .putLong("session_ts", System.currentTimeMillis())
+ .apply();
+ } catch (Throwable ignored) {
+ }
+ }
+
  static void installPluginCrashGuard() {
  if (crashGuardInstalled) return;
  crashGuardInstalled = true;
@@ -1214,6 +1258,9 @@ public final class MainActivity extends Activity {
  activeActivity = this;
  initX5Kernel();
  installPluginCrashGuard();
+ // 1.9.456：原生层崩溃（WebView/OOM）不会走 Java 异常handler，这里用「异常退出检测」记录上次现场，
+ // 让 设置→崩溃记录 能显示「上次运行异常结束」而不是空的。
+ detectAbnormalExit();
  SafeMode.installCrashHandler(getApplication());
  SafeMode.onLaunch(getApplication());
  android.util.DisplayMetrics rawScreen = new android.util.DisplayMetrics();
@@ -4610,6 +4657,15 @@ public final class MainActivity extends Activity {
 
  @Override
  protected void onPause() {
+ try {
+ String tag = body == null || body.getTag() == null ? "" : String.valueOf(body.getTag());
+ getSharedPreferences("movie", MODE_PRIVATE)
+ .edit()
+ .putString("session_screen", tag)
+ .putLong("session_ts", System.currentTimeMillis())
+ .apply();
+ } catch (Throwable ignored) {
+ }
  // 1.9.344：切后台暂停 WebView 计时器（CSP 引擎常驻占内存/CPU）
  pauseWebViews(true);
  ui.removeCallbacks(focusAuditTask);
@@ -4752,6 +4808,13 @@ public final class MainActivity extends Activity {
 
  @Override
  protected void onDestroy() {
+ try {
+ getSharedPreferences("movie", MODE_PRIVATE)
+ .edit()
+ .putBoolean("session_clean", true)
+ .apply();
+ } catch (Throwable ignored) {
+ }
  if (networkCallback != null) {
  try {
  android.net.ConnectivityManager cm =
