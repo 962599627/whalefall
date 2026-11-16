@@ -259,6 +259,8 @@ final class MobileShell {
  private View lastFilterOptionView;
  /** 1.9.479：筛选应用后的静默刷新（不显示整页 loading，避免整页刷新感与焦点丢失）。 */
  private boolean quietReload;
+ /** 1.9.487：筛选面板焦点守卫（面板展开时禁止焦点跑到右侧导航）。 */
+ private boolean filterFocusGuardInstalled;
  /** 1.9.458：搜索结果日志节流时间戳。 */
  private long searchFilterLogAt;
  private int currentPage = 1;
@@ -2587,6 +2589,79 @@ final class MobileShell {
  * 1.9.481：把滚动位置对齐到筛选面板（分类行+筛选标签+内容首行同时可见），
  * 而不是跳到页顶或停在页面中段。
  */
+ /**
+ * 1.9.487：筛选面板展开期间，焦点一旦落到 nav-* 或丢失，立即抢回筛选标签/选项。
+ * 这是"点筛选标签就跳右侧主页"的兜底修复。
+ */
+ private void installFilterFocusGuard() {
+ if (filterFocusGuardInstalled) return;
+ filterFocusGuardInstalled = true;
+ try {
+ a.root
+ .getViewTreeObserver()
+ .addOnGlobalFocusChangeListener(
+ (oldFocus, newFocus) -> {
+ try {
+ if (homeFilterPanel == null
+ || homeFilterPanel.getVisibility() != View.VISIBLE) return;
+ String to =
+ newFocus == null || newFocus.getTag() == null
+ ? ""
+ : String.valueOf(newFocus.getTag());
+ boolean bad = newFocus == null || to.startsWith("nav-");
+ if (!bad) return;
+ View target = null;
+ String want =
+ homeOpenTagDim == null || homeOpenTagDim.isEmpty()
+ ? null
+ : "home-filter-tag:" + homeOpenTagDim;
+ if (want != null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && want.equals(String.valueOf(c.getTag())) && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null
+ && homeFilterOptionRow != null
+ && homeFilterOptionRow.getChildCount() > 0) {
+ for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
+ View c = homeFilterOptionRow.getChildAt(i);
+ if (c != null && c.isFocusable() && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null && c.isFocusable() && c.isShown()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null) return;
+ final View t2 = target;
+ AppLog.i("FilterFocus", "guard steal-back from=" + to);
+ t2.post(
+ () -> {
+ try {
+ t2.setFocusableInTouchMode(true);
+ t2.requestFocus();
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
+ }
+ });
+ } catch (Throwable ignored) {
+ }
+ }
+
  private void alignFilterPanel() {
  try {
  if (homeRecyclerRef == null) return;
@@ -2608,6 +2683,7 @@ final class MobileShell {
  /** 1.9.35：同分类点击循环：第二次一次性展开 L2+L3，第三次收起；展开过程零加载、零跳顶。 */
  void handleMobileCategoryFilterTap() {
  if (homeFilterPanel == null) return;
+ installFilterFocusGuard();
  if (homeFilterPanel.getVisibility() != View.VISIBLE) {
  List<VideoFilters.Definition> defs = mobileFilterDefinitions();
  AppLog.i(
@@ -2971,6 +3047,7 @@ final class MobileShell {
  homeOpenTagDim = def.dimension;
  homeFilterPanel.setVisibility(View.VISIBLE);
  homeFilterTagScroll.setVisibility(View.VISIBLE);
+ installFilterFocusGuard();
  // 1.9.35：所有端单行横滚，chip 32/34dp、按内容宽、圆角 999
  homeFilterOptionRow.removeAllViews();
  lastFilterOptionView = null;
