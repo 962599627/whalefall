@@ -1485,6 +1485,33 @@ final class HomeScreen {
  } catch (Throwable ignored) {
  }
  filterTagRow.addView(clear, clearLp);
+ // 1.9.499：标签行去重（渲染被触发两次时会追加重复标签，真机出现过
+ // 类型/年份/地区/排序/清除 后又跟一段 地区/排序/清除）
+ try {
+ java.util.HashSet<String> seen = new java.util.HashSet<>();
+ java.util.List<View> dup = new java.util.ArrayList<>();
+ for (int i = 0; i < filterTagRow.getChildCount(); i++) {
+ View wrap = filterTagRow.getChildAt(i);
+ String key = wrap.getTag() == null ? "" : String.valueOf(wrap.getTag());
+ if (key.isEmpty()) {
+ for (int j = 0; j < ((android.view.ViewGroup) wrap).getChildCount(); j++) {
+ View c = ((android.view.ViewGroup) wrap).getChildAt(j);
+ String t = c.getTag() == null ? "" : String.valueOf(c.getTag());
+ if (t.startsWith("filter-") || t.startsWith("filter-clear")) {
+ key = t;
+ break;
+ }
+ }
+ }
+ if (key.isEmpty()) continue;
+ if (!seen.add(key)) dup.add(wrap);
+ }
+ for (View d : dup) filterTagRow.removeView(d);
+ AppLog.i(
+ "FilterFocus",
+ "tv tags rendered=" + filterTagRow.getChildCount() + " removedDup=" + dup.size());
+ } catch (Throwable ignored) {
+ }
  // 1.9.155：清除与筛选芯片同行且可滚动到可见
  filterTagRow.post(
  () -> {
