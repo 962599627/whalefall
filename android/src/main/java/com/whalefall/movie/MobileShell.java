@@ -3072,6 +3072,8 @@ final class MobileShell {
  homeOpenTagDim = def.dimension;
  homeFilterPanel.setVisibility(View.VISIBLE);
  homeFilterTagScroll.setVisibility(View.VISIBLE);
+ MainActivity.filterPanelOpen = true;
+ MainActivity.filterPanelOpen = true;
  installFilterFocusGuard();
  // 1.9.35：所有端单行横滚，chip 32/34dp、按内容宽、圆角 999
  homeFilterOptionRow.removeAllViews();

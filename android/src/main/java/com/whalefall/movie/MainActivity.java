@@ -726,6 +726,38 @@ public final class MainActivity extends Activity {
  }
  }
 
+ /** 1.9.489：筛选面板是否展开（MobileShell 维护）。 */
+ static volatile boolean filterPanelOpen;
+
+ /** 1.9.489：面板展开且焦点跑到导航/丢失时，把焦点拉回筛选标签（输入层硬守卫）。 */
+ private boolean redirectFocusIntoFilterPanel() {
+ try {
+ if (!filterPanelOpen || root == null) return false;
+ View f = getCurrentFocus();
+ String tag = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ if (f != null && !tag.startsWith("nav-")) return false;
+ View target = null;
+ java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+ q.push(root);
+ while (!q.isEmpty() && target == null) {
+ View v = q.pop();
+ if (v instanceof android.view.ViewGroup) {
+ android.view.ViewGroup g = (android.view.ViewGroup) v;
+ for (int i = 0; i < g.getChildCount(); i++) q.push(g.getChildAt(i));
+ }
+ String t = v.getTag() == null ? "" : String.valueOf(v.getTag());
+ if (t.startsWith("home-filter-tag:") && v.isShown() && v.isFocusable()) target = v;
+ }
+ if (target == null) return false;
+ target.setFocusableInTouchMode(true);
+ boolean ok = target.requestFocus();
+ AppLog.i("FilterFocus", "input-guard target=" + target.getTag() + " ok=" + ok);
+ return ok;
+ } catch (Throwable ignored) {
+ return false;
+ }
+ }
+
  static void installPluginCrashGuard() {
  if (crashGuardInstalled) return;
  crashGuardInstalled = true;
@@ -4376,6 +4408,13 @@ public final class MainActivity extends Activity {
  @Override
  public boolean dispatchKeyEvent(KeyEvent event) {
  noteInteraction();
+ // 1.9.489：筛选面板展开时，先把焦点从导航拉回标签（不消费按键，继续正常处理）
+ if (event.getAction() == KeyEvent.ACTION_DOWN) {
+ try {
+ redirectFocusIntoFilterPanel();
+ } catch (Throwable ignored) {
+ }
+ }
  // 1.9.484：记录最近焦点 tag，焦点空窗时可恢复（避免被兜底给 nav-home）
  try {
  View lf = getCurrentFocus();
