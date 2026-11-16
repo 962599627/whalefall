@@ -202,6 +202,60 @@ final class TvDetailLayout {
  new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
  stateWrap.addView(state, tvStateLp);
  rightCol.addView(stateWrap, new LinearLayout.LayoutParams(-1, a.dp(150)));
+ // 1.9.501：方向键直连（nextFocus 在跨容器时不生效）——
+ // 返回/收藏 ↓ 进内容区；播放 ↓ 到线路；内容首项 ↑ 回顶部。
+ a.ui.postDelayed(
+ () -> {
+ try {
+ View back = a.root.findViewWithTag("detail-back");
+ View fav = a.root.findViewWithTag("detail-favorite");
+ View play = a.root.findViewWithTag("detail-play");
+ View line0 = findByTagPrefix(a.root, "detail-line:");
+ View rightFirst = findByTagPrefix(a.root, "detail-act-order");
+ if (rightFirst == null) rightFirst = findByTagPrefix(a.root, "detail-intro");
+ if (back != null) {
+ back.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ View t = play != null ? play : line0;
+ if (t == null) return false;
+ t.setFocusableInTouchMode(true);
+ return t.requestFocus();
+ });
+ }
+ if (fav != null) {
+ fav.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ View t = rightFirst != null ? rightFirst : play;
+ if (t == null) return false;
+ t.setFocusableInTouchMode(true);
+ return t.requestFocus();
+ });
+ }
+ if (play != null && line0 != null) {
+ play.setOnKeyListener(
+ (v, code, ev) -> {
+ if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+ if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
+ line0.setFocusableInTouchMode(true);
+ return line0.requestFocus();
+ });
+ }
+ AppLog.i(
+ "TvFocus",
+ "detail keys wired play="
+ + (play != null)
+ + " line0="
+ + (line0 != null)
+ + " rightFirst="
+ + (rightFirst != null));
+ } catch (Throwable ignored) {
+ }
+ },
+ 600);
  // 1.9.60：首焦点必须是「播放·首集」，禁止先落「返回」
  a.ui.post(
  () -> {
