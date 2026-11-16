@@ -81,7 +81,7 @@ public final class CspEngine implements SourceEngine {
  synchronized (LOADERS) {
  try {
  if (!LOADERS.containsKey(pluginSha256) && LOADERS.size() >= 8) {
- AppLog.w(
+ AppLog.i(
  "CspEngine",
  "plugin cap reached loaded=" + LOADERS.size() + " skip=" + site.api);
  throw new IOException("插件数量达到单进程上限(8)，已跳过以保护内存");
