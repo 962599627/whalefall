@@ -521,6 +521,53 @@ final class UpdateScreen {
  + " bytes="
  + installFile.length());
  android.net.Uri uri = fileUri;
+ // 1.9.497：安装包另存到公共下载目录（TV 文件管理器可直接找到并安装）
+ try {
+ java.io.File pubDir =
+ new java.io.File(
+ android.os.Environment.getExternalStoragePublicDirectory(
+ android.os.Environment.DIRECTORY_DOWNLOADS),
+ "鲸落");
+ if (pubDir.exists() || pubDir.mkdirs()) {
+ String ver =
+ updates.available == null || updates.available.version == null
+ ? "update"
+ : updates.available.version;
+ java.io.File dst = new java.io.File(pubDir, "WhaleFall-" + ver + ".apk");
+ if (!dst.exists() || dst.length() != installFile.length()) {
+ try (java.io.FileInputStream in =
+ new java.io.FileInputStream(installFile);
+ java.io.FileOutputStream out =
+ new java.io.FileOutputStream(dst)) {
+ byte[] buf = new byte[8192];
+ int n;
+ while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+ }
+ }
+ AppLog.i("Update", "install copy public=" + dst.getAbsolutePath());
+ }
+ } catch (Throwable error) {
+ AppLog.i(
+ "Update", "install copy public failed=" + error.getClass().getSimpleName());
+ }
+
+ // 1.9.497：SDK<24（老电视）系统安装器只认 file://，content:// 会被拒
+ if (android.os.Build.VERSION.SDK_INT < 24) {
+ try {
+ android.content.Intent fileIntent =
+ new android.content.Intent(android.content.Intent.ACTION_VIEW)
+ .setDataAndType(
+ android.net.Uri.fromFile(installFile),
+ "application/vnd.android.package-archive")
+ .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+ .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+ if (launchInstall(a, fileIntent, "file_uri")) return true;
+ } catch (Throwable error) {
+ AppLog.i(
+ "Update",
+ "install file_uri failed=" + error.getClass().getSimpleName());
+ }
+ }
  android.content.Intent install =
  new android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE, uri)
  .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
