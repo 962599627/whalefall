@@ -826,7 +826,17 @@ public final class GlobalSearchScreen implements AutoCloseable {
  : variants.get(0);
  status.setText("搜索全部 " + total + " 个来源 · 自动匹配 " + joined);
  }
- SearchCoordinator.configureThreads(a.prefs.getInt(Prefs.SEARCH_THREADS, 6));
+ // 1.9.452：聚合模式同时拉起多个 WebView 源引擎极易在原生层崩（崩溃页无 Java 堆栈）。
+ // 这里对聚合搜索限流：并发最多 2，按源分组模式沿用用户设置。
+ int searchThreads = a.prefs.getInt(Prefs.SEARCH_THREADS, 6);
+ if (a.prefs.getBoolean("search_aggregate_enabled", true)) {
+ searchThreads = Math.min(searchThreads, 2);
+ }
+ SearchCoordinator.configureThreads(searchThreads);
+ AppLog.i(
+ "SearchAgg",
+ "threads=" + searchThreads + " aggregate="
+ + a.prefs.getBoolean("search_aggregate_enabled", true));
  coordinator =
  new SearchCoordinator(
  (site, keyword) -> searchSource(site, query, variants),
