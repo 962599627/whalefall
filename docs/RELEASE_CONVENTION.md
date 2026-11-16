@@ -3,12 +3,12 @@
 ## 三端包
 | 端 | 文件名 | 构建命令 | 说明 |
 |---|---|---|---|
-| TV / 盒子 | `WhaleFall-<版本>-android-tv.apk` | `python3 scripts/build_android.py` | 可用 R8；不加载 spider 搜索插件 |
+| TV / 盒子 | `WhaleFall-<版本>-tv.apk` | `python3 scripts/build_android.py` | **禁用 R8**（1.9.496 起全面禁用） |
 | 手机原版 | `WhaleFall-<版本>-android-mobile.apk` | `MARCOMOVIE_MOBILE_ABIS="" python3 scripts/build_android.py` | **必须非 R8**，包含全部 ABI |
 | arm64 | `WhaleFall-<版本>-arm64.apk` | `MARCOMOVIE_MOBILE_ABIS=arm64-v8a python3 scripts/build_android.py` | **必须非 R8**，仅 arm64-v8a |
 
 ## 硬性规则
-1. **手机端禁止 R8**：实测 470（默认）/472（-dontoptimize）/473（仅裁剪）三档 R8 配置
+1. **全面禁用 R8（TV 与手机都禁用）**：实测 470（默认）/472（-dontoptimize）/473（仅裁剪）三档 R8 配置
    都会在加载 spider 插件时触发系统 WebView 原生崩溃（`CRASH_NATIVE`），非 R8 完全正常。
    构建脚本已拦截：`MARCOMOVIE_R8=1` + `MARCOMOVIE_MOBILE_ABIS` 同时出现会报错，
    仅在显式设置 `MARCOMOVIE_ALLOW_R8_MOBILE=1` 时放行（仅供试错）。
