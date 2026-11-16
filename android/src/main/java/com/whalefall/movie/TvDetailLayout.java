@@ -207,12 +207,13 @@ final class TvDetailLayout {
  a.ui.postDelayed(
  () -> {
  try {
- View back = a.root.findViewWithTag("detail-back");
- View fav = a.root.findViewWithTag("detail-favorite");
- View play = a.root.findViewWithTag("detail-play");
- View line0 = findByTagPrefix(a.root, "detail-line:");
- View rightFirst = findByTagPrefix(a.root, "detail-act-order");
- if (rightFirst == null) rightFirst = findByTagPrefix(a.root, "detail-intro");
+ final View back = a.root.findViewWithTag("detail-back");
+ final View fav = a.root.findViewWithTag("detail-favorite");
+ final View play = a.root.findViewWithTag("detail-play");
+ final View line0 = findByTagPrefix(a.root, "detail-line:");
+ View rf = findByTagPrefix(a.root, "detail-act-order");
+ if (rf == null) rf = findByTagPrefix(a.root, "detail-intro");
+ final View rightFirst = rf;
  if (back != null) {
  back.setOnKeyListener(
  (v, code, ev) -> {
