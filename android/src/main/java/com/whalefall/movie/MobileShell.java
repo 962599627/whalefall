@@ -3121,6 +3121,7 @@ final class MobileShell {
  });
  } catch (Throwable ignored) {
  }
+ }
  // 1.9.416：选项补焦点环，遥控移动可见
  try {
  TvNav.focusRing(a, chip, 999);
