@@ -619,6 +619,23 @@ public final class MainActivity extends Activity {
  }
  }
 
+ /** 1.9.460：日志系统带版本信息，避免"用旧包测试新代码"的误判。 */
+ private void logBuildStamp() {
+ try {
+ android.content.pm.PackageInfo pi =
+ getPackageManager().getPackageInfo(getPackageName(), 0);
+ String ver = pi.versionName;
+ int code = pi.versionCode;
+ prefs.edit()
+ .putString("session_version", ver + "/" + code)
+ .apply();
+ AppLog.i(
+ "Build",
+ "version=" + ver + " code=" + code + " sdk=" + android.os.Build.VERSION.SDK_INT);
+ } catch (Throwable ignored) {
+ }
+ }
+
  private void detectAbnormalExit() {
  try {
  android.content.SharedPreferences sp = getSharedPreferences("movie", MODE_PRIVATE);
@@ -628,6 +645,7 @@ public final class MainActivity extends Activity {
  if (!clean && ts > 0L) {
  StringBuilder sb = new StringBuilder();
  sb.append("上次运行异常结束（原生崩溃 / 被系统回收 / WebView 崩溃）\n");
+ sb.append("崩溃版本: ").append(sp.getString("session_version", "未知")).append('\n');
  sb.append("时间: ")
  .append(
  new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
@@ -1308,6 +1326,7 @@ public final class MainActivity extends Activity {
  installPluginCrashGuard();
  // 1.9.456：原生层崩溃（WebView/OOM）不会走 Java 异常handler，这里用「异常退出检测」记录上次现场，
  // 让 设置→崩溃记录 能显示「上次运行异常结束」而不是空的。
+ logBuildStamp();
  detectAbnormalExit();
  SafeMode.installCrashHandler(getApplication());
  SafeMode.onLaunch(getApplication());
