@@ -257,6 +257,8 @@ final class MobileShell {
  /** 1.9.478：筛选标签/选项行的左右串链游标（原来只有焦点环，左右靠几何搜索会跳导航）。 */
  private View lastFilterTagView;
  private View lastFilterOptionView;
+ /** 1.9.479：筛选应用后的静默刷新（不显示整页 loading，避免整页刷新感与焦点丢失）。 */
+ private boolean quietReload;
  /** 1.9.458：搜索结果日志节流时间戳。 */
  private long searchFilterLogAt;
  private int currentPage = 1;
@@ -1651,7 +1653,8 @@ final class MobileShell {
  () -> {
  final int request = ++homeRequest;
  loadingPage[0] = true;
- if (currentPage == 1) {
+ quietReload = false;
+ if (currentPage == 1 && !quietReload) {
  String loadReason =
  !selectedFilters.isEmpty() ? "filter" : "category";
  showHomeLoading(loadReason);
@@ -2514,7 +2517,51 @@ final class MobileShell {
  showMobileFilterOptions(def);
  }
  if (homeFilterPanel != null) homeFilterPanel.setVisibility(View.VISIBLE);
+ // 1.9.479：只刷新下面的内容（不整页 loading）
+ quietReload = true;
  if (homeFilterApply != null) homeFilterApply.run();
+ // 1.9.479：刷新后把焦点还给刚点的选项（找不到则回到该维度标签）
+ final String keepLabel = choice == null ? "" : choice.label;
+ final String keepDim = def.dimension;
+ a.ui.postDelayed(
+ () -> {
+ try {
+ View target = null;
+ if (homeFilterOptionRow != null) {
+ for (int i = 0; i < homeFilterOptionRow.getChildCount(); i++) {
+ View c = homeFilterOptionRow.getChildAt(i);
+ if (c instanceof android.widget.TextView
+ && keepLabel.contentEquals(((android.widget.TextView) c).getText() == null
+ ? ""
+ : ((android.widget.TextView) c).getText())
+ && c.isShown()
+ && c.isFocusable()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null && homeFilterTagRow != null) {
+ for (int i = 0; i < homeFilterTagRow.getChildCount(); i++) {
+ View c = homeFilterTagRow.getChildAt(i);
+ if (c != null
+ && String.valueOf(c.getTag()).equals("home-filter-tag:" + keepDim)
+ && c.isShown()
+ && c.isFocusable()) {
+ target = c;
+ break;
+ }
+ }
+ }
+ if (target == null) return;
+ target.setFocusableInTouchMode(true);
+ boolean ok = target.requestFocus();
+ AppLog.i(
+ "FilterFocus", "after-apply focus=" + String.valueOf(target.getTag()) + " ok=" + ok);
+ } catch (Throwable ignored) {
+ }
+ },
+ 120);
  AppLog.i(
  "Filter",
  "panel keep after apply defs="
