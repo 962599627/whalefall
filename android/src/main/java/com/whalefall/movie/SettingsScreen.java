@@ -1102,6 +1102,30 @@ final class SettingsScreen {
  if (a == null || target == null || !target.isFile()) return false;
  WallpaperTarget.Probe probe = WallpaperTarget.probe(target);
  if (probe.width <= 0 || probe.height <= 0) return false;
+ if (!WallpaperTarget.sourceDecodable(probe)) {
+ AppLog.i(
+ "Wallpaper",
+ "auto check source-not-decodable "
+ + probe.width
+ + "x"
+ + probe.height
+ + "@"
+ + Math.round(probe.fps)
+ + " mime="
+ + probe.mime
+ + " action=skip-transcode");
+ a.ui.post(
+ () ->
+ a.notice(
+ "该视频超出本机解码能力（"
+ + probe.width
+ + "×"
+ + probe.height
+ + "，"
+ + Math.round(probe.fps)
+ + "fps），无法在电视上转码；请改用 4K60 / 1080p60 文件。"));
+ return false;
+ }
  WallpaperTarget wanted =
  WallpaperTarget.detect(a, probe.width, probe.height, probe.fps);
  boolean need =
@@ -1247,6 +1271,29 @@ final class SettingsScreen {
  }
 
  static String videoWallpaperRejectReason(MainActivity a, File target) {
+ // 1.9.557：先按真实解码能力拦截本机解不了的源（如 4K120），避免进入必然失败的转码。
+ WallpaperTarget.Probe sourceProbe = WallpaperTarget.probe(target);
+ if (sourceProbe.width > 0
+ && sourceProbe.height > 0
+ && !WallpaperTarget.sourceDecodable(sourceProbe)) {
+ AppLog.i(
+ "Wallpaper",
+ "video rejected source-not-decodable "
+ + sourceProbe.width
+ + "x"
+ + sourceProbe.height
+ + "@"
+ + Math.round(sourceProbe.fps)
+ + " mime="
+ + sourceProbe.mime);
+ return "视频超出本机解码能力（"
+ + sourceProbe.width
+ + "×"
+ + sourceProbe.height
+ + "，"
+ + Math.round(sourceProbe.fps)
+ + "fps），无法在电视上转码；请改用 4K60 / 1080p60 文件";
+ }
  // 1.9.230：4K/超大不再拒绝，改为导入后自动转码（见 saveVideoWallpaper）
  // 1.9.113：新系统（SDK>=26）行为回到 1.9.82：允许 ExoPlayer + 4K/HEVC，不做严格规格限制
  if (android.os.Build.VERSION.SDK_INT >= 26) {

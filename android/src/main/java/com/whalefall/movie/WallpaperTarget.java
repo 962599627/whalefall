@@ -153,6 +153,38 @@ final class WallpaperTarget {
     return detect(a, p.width, p.height, p.fps);
   }
 
+  /** 1.9.557：源文件先过解码能力检查；4K120 这种本机解不了的视频无法在电视上转码。 */
+  static boolean sourceDecodable(Probe p) {
+    if (p == null || p.width <= 0 || p.height <= 0 || p.mime == null || p.mime.isEmpty()) {
+      return false;
+    }
+    float fps = p.fps <= 0f ? 30f : p.fps;
+    try {
+      for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
+        if (info.isEncoder()) continue;
+        for (String type : info.getSupportedTypes()) {
+          if (!p.mime.equalsIgnoreCase(type)) continue;
+          try {
+            MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(type);
+            MediaCodecInfo.VideoCapabilities vc = caps.getVideoCapabilities();
+            if (vc == null) continue;
+            boolean ok = false;
+            try {
+              ok =
+                  vc.areSizeAndRateSupported(p.width, p.height, fps)
+                      || vc.areSizeAndRateSupported(p.height, p.width, fps);
+            } catch (Throwable ignored) {
+            }
+            if (ok) return true;
+          } catch (Throwable ignored) {
+          }
+        }
+      }
+    } catch (Throwable ignored) {
+    }
+    return false;
+  }
+
   static boolean needsTranscode(WallpaperTarget t, int srcW, int srcH, float srcFps) {
     if (t == null) return false;
     return srcW > t.width
