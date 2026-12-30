@@ -4775,7 +4775,11 @@ public final class MainActivity extends Activity {
  }
  if (event.getAction() == KeyEvent.ACTION_DOWN) {
  if (key == KeyEvent.KEYCODE_DPAD_UP) {
- if (homeKeys.up(event.getEventTime(), event.getRepeatCount())) {
+ // 1.9.559：右侧导航栏内连续按上只是在导航项之间移动，不能触发“连按三次上回顶部/历史”。
+ View navFocus = getCurrentFocus();
+ boolean inDock = homeDock != null && homeDock.contains(navFocus);
+ if (inDock) homeKeys.reset();
+ else if (homeKeys.up(event.getEventTime(), event.getRepeatCount())) {
  jumpHomeTop();
  return true;
  }

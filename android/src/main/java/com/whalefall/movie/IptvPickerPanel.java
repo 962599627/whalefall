@@ -265,6 +265,7 @@ final class IptvPickerPanel {
           (v, focused) -> {
             if (focused) PlayerFocusRenderer.background(v, true, 10);
             else {
+              PlayerFocusRenderer.background(v, false, 10);
               refreshCats(cats[0], groups, selectedGroup[0], null);
               AppLog.i("PlayerFocus", "style=common mode=background view=iptv-cat");
             }

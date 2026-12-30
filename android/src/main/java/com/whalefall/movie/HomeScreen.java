@@ -2793,13 +2793,10 @@ final class HomeScreen {
  outline(b, f, radius, (0xE6 << 24) | (Skin.cardFill & 0xffffff));
  if ("home-history-all".equals(tag)) {
  // 1.9.179：全部历史必须有可见焦点框与粉色描边
+ // 1.9.559：失焦时必须把 PlayerFocusRenderer 写入的粉色背景还原，不能永久上色。
  AppLog.i("HomeFocus", "all-history focus=" + f);
- if (f) {
- PlayerFocusRenderer.background(b, true, 18);
+ PlayerFocusRenderer.background(b, f, 18);
  b.setTextColor(MainActivity.WHITE);
- } else {
- b.setTextColor(MainActivity.WHITE);
- }
  } else if (f && !(a.isTvDevice() || a.keyFocusMode || a.remoteFocusMode)) {
  outline(b, true, radius, 0xff172742);
  }
