@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "platform": "android-mobile",
-  "versionName": "1.9.562",
-  "versionCode": 19562,
+  "versionName": "1.9.568",
+  "versionCode": 19568,
   "minSdk": 23,
   "prerelease": false,
-  "notes": "动态壁纸按设备能力自动选择1K/2K/4K并修复误转码/4K120失败提示；修复右侧导航上键误跳历史、按钮焦点背景永久残留；字体颜色全量生效，选中/聚焦加粗；非 R8。",
+  "notes": "视频壁纸跟随播放器设置（Media3/系统播放器，切换立即生效）；目标档位按解码器分辨率选 4K/2K/1K，不再强制转 1K，4K120 不再拦截；设置→外观与主题→卡片透明度；字体/焦点修复；非 R8。",
   "size": 37385918,
-  "sha256": "47e1d3149c9511af94e01ca1035661abe29ae0a748c4082a5208f4112bd05775",
-  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-mobile.apk",
-  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-mobile.apk",
-  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.562",
+  "sha256": "16e94cc6750e27cdc56fe786d0b7616e5e43c56b43230c48cce1124a1bf78071",
+  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-mobile.apk",
+  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-mobile.apk",
+  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.568",
   "variants": [
     {
       "kind": "mobile",
       "label": "手机 / 平板（arm64，非 R8）",
       "size": 37385918,
-      "sha256": "47e1d3149c9511af94e01ca1035661abe29ae0a748c4082a5208f4112bd05775",
-      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-mobile.apk",
-      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-mobile.apk"
+      "sha256": "16e94cc6750e27cdc56fe786d0b7616e5e43c56b43230c48cce1124a1bf78071",
+      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-mobile.apk",
+      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-mobile.apk"
     }
   ]
 }

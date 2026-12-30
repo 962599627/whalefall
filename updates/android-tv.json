@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "platform": "android-tv",
-  "versionName": "1.9.562",
-  "versionCode": 19562,
+  "versionName": "1.9.568",
+  "versionCode": 19568,
   "minSdk": 23,
   "prerelease": false,
-  "notes": "动态壁纸按设备能力自动选择1K/2K/4K并修复误转码/4K120失败提示；修复右侧导航上键误跳历史、按钮焦点背景永久残留；字体颜色全量生效，选中/聚焦加粗；非 R8。",
+  "notes": "视频壁纸跟随播放器设置（Media3/系统播放器，切换立即生效）；目标档位按解码器分辨率选 4K/2K/1K，不再强制转 1K，4K120 不再拦截；设置→外观与主题→卡片透明度；字体/焦点修复；非 R8。",
   "size": 38049710,
-  "sha256": "71d6c0a621115a880862b4bf021aae1f92029970d9e6076c71f0d32e8324b4bb",
-  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
-  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
-  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.562",
+  "sha256": "7eeefa3dcda46c587763c8e92791099a860e50a95885f766ebb83782b5a4127a",
+  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-tv.apk",
+  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-tv.apk",
+  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.568",
   "variants": [
     {
       "kind": "tv",
       "label": "TV / 盒子版（非 R8）",
       "size": 38049710,
-      "sha256": "71d6c0a621115a880862b4bf021aae1f92029970d9e6076c71f0d32e8324b4bb",
-      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
-      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk"
+      "sha256": "7eeefa3dcda46c587763c8e92791099a860e50a95885f766ebb83782b5a4127a",
+      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-tv.apk",
+      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.568/WhaleFall-1.9.568-android-tv.apk"
     }
   ]
 }
