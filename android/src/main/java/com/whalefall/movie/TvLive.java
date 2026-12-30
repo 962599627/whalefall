@@ -56,6 +56,8 @@ final class TvLive {
  static final String HIDDEN = "tv_hidden_channels";
  static final String URL_OVERRIDES = "tv_url_overrides";
  static final String FAVORITES = "tv_favorites";
+ /** 1.9.553：收藏按「分类+频道名」唯一标识，避免 WebView/IPTV 同名互串，也便于清理失效旧收藏。 */
+ static final String FAV_SEP = "\u241F";
  static final String LAST = "tv_last";
 
  /** 一个频道：名称、官方直播页地址、分组。 */
@@ -210,6 +212,65 @@ final class TvLive {
  for (Channel channel : IptvOrg.cached(a))
  if (!hidden.contains(channel.name)) iptv.add(channel);
  favorites.addAll(readFavorites(a));
+ migrateFavorites(a);
+ }
+
+ /** 1.9.553：旧版按频道名存收藏；升级时迁移为 分组␟频道名，并移除已不存在的失效收藏。 */
+ void migrateFavorites(MainActivity a) {
+ Set<String> valid = new LinkedHashSet<>();
+ boolean changed = false;
+ for (String entry : favorites) {
+ String key = entry == null ? "" : entry;
+ if (key.isEmpty()) {
+ changed = true;
+ continue;
+ }
+ if (key.indexOf(FAV_SEP) >= 0) {
+ if (findFavoriteChannel(key) != null) valid.add(key);
+ else changed = true;
+ continue;
+ }
+ // 旧格式：只有频道名。优先非 IPTV（官网 WebView），找不到再匹配任意当前频道。
+ Channel match = null;
+ for (Channel c : every()) {
+ if (key.equals(c.name) && !GROUP_IPTV.equals(c.group)) {
+ match = c;
+ break;
+ }
+ }
+ if (match == null) {
+ for (Channel c : every()) {
+ if (key.equals(c.name)) {
+ match = c;
+ break;
+ }
+ }
+ }
+ if (match == null) changed = true;
+ else {
+ valid.add(favoriteKey(match));
+ changed = true;
+ }
+ }
+ if (changed || valid.size() != favorites.size()) {
+ favorites.clear();
+ favorites.addAll(valid);
+ writeFavorites(a, favorites);
+ } else {
+ favorites.clear();
+ favorites.addAll(valid);
+ }
+ }
+
+ private Channel findFavoriteChannel(String key) {
+ int sep = key.indexOf(FAV_SEP);
+ if (sep <= 0) return null;
+ String group = key.substring(0, sep);
+ String name = key.substring(sep + FAV_SEP.length());
+ for (Channel c : every()) {
+ if (c.name != null && c.name.equals(name) && group.equals(c.group)) return c;
+ }
+ return null;
  }
 
  /** 1.9.150：下载完成后替换开源 IPTV 频道并重绘。 */
@@ -230,7 +291,7 @@ final class TvLive {
  List<Channel> all() {
  List<Channel> list = every();
  List<Channel> fav = new ArrayList<>();
- for (Channel c : list) if (favorites.contains(c.name)) fav.add(c);
+ for (Channel c : list) if (favorites.contains(favoriteKey(c))) fav.add(c);
  if (!fav.isEmpty()) {
  List<Channel> out = new ArrayList<>(fav);
  out.addAll(list);
@@ -243,7 +304,7 @@ final class TvLive {
  List<Channel> source = every();
  if (GROUP_MINE.equals(group)) {
  List<Channel> fav = new ArrayList<>();
- for (Channel c : source) if (favorites.contains(c.name)) fav.add(c);
+ for (Channel c : source) if (favorites.contains(favoriteKey(c))) fav.add(c);
  return fav;
  }
  List<Channel> list = new ArrayList<>();
@@ -651,7 +712,7 @@ final class TvLive {
  final int satCount = store.group(GROUP_SAT).size();
  final int webCount = store.group(GROUP_WEB).size();
  final int iptvCount = store.group(GROUP_IPTV).size();
- final int favCount = store.favorites.size();
+ final int favCount = store.group(GROUP_MINE).size();
  final int total = store.every().size();
  if (!categoryOrderLogged) {
  categoryOrderLogged = true;
@@ -1213,7 +1274,7 @@ final class TvLive {
  final Channel ch = list.get(position);
  final String openGroup = page.query.isEmpty() ? page.group : ch.group;
  final boolean active = chosen != null && ch.name.equals(chosen.name);
- final boolean fav = page.store.favorites.contains(ch.name);
+ final boolean fav = isFavorite(page.store, ch);
  cell.addView(
  channelRow(
  page,
@@ -1529,7 +1590,7 @@ final class TvLive {
  View fill = new View(a);
  panel.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
 
- boolean fav = page.store.favorites.contains(chosen.name);
+ boolean fav = isFavorite(page.store, chosen);
  TextView favBtn =
  a.text(fav ? " 已收藏" : " 收藏频道", 12.5f, fav ? 0xffff8fb1 : 0xffe6edf9);
  favBtn.setGravity(Gravity.CENTER);
@@ -1992,19 +2053,33 @@ final class TvLive {
  return false;
  }
 
- /** 切换收藏状态：先改内存（store），再按原格式落盘，返回是否已收藏。 */
+ /** 1.9.553：收藏唯一标识 = 分类 + 频道名；不同分类的同名频道互不影响。 */
+ static String favoriteKey(Channel c) {
+ return (c.group == null ? "" : c.group) + FAV_SEP + (c.name == null ? "" : c.name);
+ }
+
+ static void writeFavorites(MainActivity a, Set<String> set) {
+ StringBuilder sb = new StringBuilder();
+ for (String s : set) sb.append(s).append('\n');
+ a.prefs.edit().putString(FAVORITES, sb.toString()).apply();
+ }
+
+ static boolean isFavorite(Store store, Channel c) {
+ return store != null && c != null && store.favorites.contains(favoriteKey(c));
+ }
+
+ /** 切换收藏状态：先改内存（store），再落盘，返回是否已收藏。 */
  static boolean toggleFavorite(MainActivity a, Store store, Channel c) {
+ String key = favoriteKey(c);
  boolean fav;
- if (store.favorites.remove(c.name)) {
+ if (store.favorites.remove(key)) {
  fav = false;
  } else {
- store.favorites.add(c.name);
+ store.favorites.add(key);
  fav = true;
  }
- StringBuilder sb = new StringBuilder();
- for (String s : store.favorites) sb.append(s).append('\n');
- a.prefs.edit().putString(FAVORITES, sb.toString()).apply();
- AppLog.i("IptvOrg", "favorite channel=" + c.name + " on=" + fav);
+ writeFavorites(a, store.favorites);
+ AppLog.i("IptvOrg", "favorite channel=" + c.name + " group=" + c.group + " on=" + fav);
  return fav;
  }
 
@@ -2936,7 +3011,7 @@ final class TvLive {
  }
  if (infoFav != null && !list.isEmpty()) {
  Channel cur = list.get(Math.max(0, Math.min(index, list.size() - 1)));
- boolean on = store.favorites.contains(cur.name);
+ boolean on = isFavorite(store, cur);
  infoFav.setText(on ? " 已收藏" : " 收藏频道");
  infoFav.setTextColor(on ? 0xffff8fb1 : a.userTextColor(0xffe6edf9));
  }
