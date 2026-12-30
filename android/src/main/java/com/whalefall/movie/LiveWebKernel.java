@@ -94,10 +94,8 @@ final class LiveWebKernel {
     if (url == null) return false;
     String low = url.toLowerCase(java.util.Locale.ROOT);
     if (low.startsWith("blob:") || low.startsWith("data:")) return false;
-    return low.contains(".m3u8")
-        || low.contains(".flv")
-        || low.contains(".mpd")
-        || low.contains(".mp4");
+    // 1.9.537：直播只认 HLS/FLV/MPD；mp4 常是网页广告/预览片段，误切会导致 3002 解析失败
+    return low.contains(".m3u8") || low.contains(".flv") || low.contains(".mpd");
   }
 
   /** 1.9.532：注入 JS 探针，捕获网页播放器设置的媒体地址，交原生 ExoPlayer。 */
