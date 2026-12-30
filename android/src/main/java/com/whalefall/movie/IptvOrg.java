@@ -36,6 +36,35 @@ final class IptvOrg {
     void done(List<TvLive.Channel> channels, boolean fromCache, String error);
   }
 
+  /** 1.9.533：实测可用的央视频道备用源（优先于公共列表，放在 IPTV 分组最前）。 */
+  static List<TvLive.Channel> curatedCctv() {
+    List<TvLive.Channel> out = new ArrayList<>();
+    out.add(new TvLive.Channel("央视 · CCTV-13 新闻 · 推荐源", "http://ali-m-l.cztv.com/channels/lantian/channel21/1080p.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-4K · 推荐源", "http://vip1.xinketongxun.fun:8082/tsfile/live/1026_1.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-4 Europe · 推荐源", "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cctv_4/live.livx/playlist.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-15 音乐 · 推荐源", "http://gmxw.7766.org:808/hls/102/index.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-10 科教 · 推荐源", "https://cdn4.skygo.mn/live/disk1/CCTV-10/HLSv3-FTA/CCTV-10.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-1 综合 · 推荐源", "https://liveplay-srs.voc.com.cn/hls/tv/134_180adf.m3u8", TvLive.GROUP_IPTV));
+    out.add(new TvLive.Channel("央视 · CCTV-3 综艺 · 推荐源", "http://74.91.26.218:82/live/cctv3hd.m3u8", TvLive.GROUP_IPTV));
+    return out;
+  }
+
+  static List<TvLive.Channel> withCurated(List<TvLive.Channel> list) {
+    List<TvLive.Channel> out = new ArrayList<>(curatedCctv());
+    java.util.Set<String> urls = new java.util.HashSet<>();
+    for (TvLive.Channel c : out) urls.add(c.url == null ? "" : c.url);
+    if (list != null)
+      for (TvLive.Channel c : list) {
+        if (c == null || c.url == null || urls.contains(c.url)) continue;
+        String n = c.name == null ? "" : c.name.toUpperCase(java.util.Locale.ROOT);
+        if (!c.url.startsWith("http")) continue;
+        if (!(n.contains("CCTV") || (c.name != null && c.name.contains("央视")))) continue;
+        urls.add(c.url);
+        out.add(c);
+      }
+    return out;
+  }
+
   static File cacheM3u(MainActivity a) {
     return new File(a.getFilesDir(), CACHE_M3U);
   }
@@ -51,6 +80,7 @@ final class IptvOrg {
       if (m3u.isFile()) {
         List<TvLive.Channel> list = parse(readText(m3u));
         if (!list.isEmpty()) {
+          list = withCurated(list);
           AppLog.i("IptvOrg", "source=cache channels=" + list.size());
           return list;
         }
@@ -60,6 +90,7 @@ final class IptvOrg {
     try {
       List<TvLive.Channel> assetList = parse(readAsset(a));
       if (!assetList.isEmpty()) {
+        assetList = withCurated(assetList);
         AppLog.i("IptvOrg", "source=asset channels=" + assetList.size());
         return assetList;
       }
@@ -70,7 +101,10 @@ final class IptvOrg {
       File json = cacheJson(a);
       if (json.isFile()) {
         List<TvLive.Channel> list = parseJson(readText(json));
-        if (!list.isEmpty()) AppLog.i("IptvOrg", "source=json channels=" + list.size());
+        if (!list.isEmpty()) {
+          list = withCurated(list);
+          AppLog.i("IptvOrg", "source=json channels=" + list.size());
+        }
         return list;
       }
     } catch (Throwable ignored) {
@@ -106,7 +140,8 @@ final class IptvOrg {
             channels = cached(a);
             fromCache = !channels.isEmpty();
           }
-          final List<TvLive.Channel> result = channels == null ? new ArrayList<>() : channels;
+          final List<TvLive.Channel> result =
+              channels == null ? withCurated(new ArrayList<>()) : withCurated(channels);
           final boolean cachedResult = fromCache;
           final String errorResult = error;
           final String finalUrl = usedUrl;
@@ -264,7 +299,13 @@ final class IptvOrg {
         continue;
       }
       String category = category(pendingGroup, name);
-      String display = category.isEmpty() ? name : category + " · " + name;
+      // 1.9.533：IPTV 分组只保留央视频道（用户只需要央视，减少失效台干扰）
+      if (!"央视".equals(category)) {
+        pendingName = null;
+        pendingGroup = "";
+        continue;
+      }
+      String display = category + " · " + name;
       out.add(new TvLive.Channel(display, line, TvLive.GROUP_IPTV));
       pendingName = null;
       pendingGroup = "";

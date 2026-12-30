@@ -108,7 +108,10 @@ final class LiveWebKernel {
           + "try{var f=window.fetch;if(f){window.fetch=function(i,o){try{var u=(typeof i==='string')?i:(i&&i.url);R(u)}catch(e){}return f.apply(this,arguments)}}}catch(e){}"
           + "try{var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{R(u)}catch(e){}return o.apply(this,arguments)}}catch(e){}"
           + "try{var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');Object.defineProperty(HTMLMediaElement.prototype,'src',{configurable:true,get:function(){return d.get.call(this)},set:function(v){try{R(v)}catch(e){}return d.set.call(this,v)}})}catch(e){}"
-          + "try{setInterval(function(){try{if(window.Hls&&window.Hls.prototype&&!window.__wlHls){window.__wlHls=1;var p=window.Hls.prototype;if(p.loadSource){var ls=p.loadSource;p.loadSource=function(u){try{R(u)}catch(e){}return ls.apply(this,arguments)}}}}catch(e){}},1200)}catch(e){}"
+          + "try{setInterval(function(){try{"
+          + "if(window.Hls&&window.Hls.prototype&&!window.__wlHls){window.__wlHls=1;var p=window.Hls.prototype;if(p.loadSource){var ls=p.loadSource;p.loadSource=function(u){try{R(u)}catch(e){}return ls.apply(this,arguments)}}}"
+          + "var vs=document.querySelectorAll('video');for(var i=0;i<vs.length;i++){var u=vs[i].currentSrc||vs[i].src;if(u)R(u)}"
+          + "}catch(e){}},800)}catch(e){}"
           + "})();";
 
   /** 系统 WebView（现状行为：JS/DOM/媒体自动播放 + 错误回调 + 全屏视频）。 */
@@ -175,10 +178,33 @@ final class LiveWebKernel {
           }
 
           @Override
+          public void onPageStarted(WebView wv, String url, android.graphics.Bitmap favicon) {
+            try {
+              // 1.9.533：页面脚本执行前先装 hook，避免播放器先缓存原始 XHR/fetch/Hls
+              wv.evaluateJavascript(HOOK_JS, null);
+            } catch (Throwable ignored) {
+            }
+          }
+
+          @Override
           public void onPageFinished(WebView wv, String url) {
             page.markLoaded();
             try {
               wv.evaluateJavascript(HOOK_JS, null);
+              // 再扫一次当前 video 的 currentSrc，覆盖 onPageFinished 前已设好的流
+              wv.evaluateJavascript(
+                  "(function(){try{var vs=document.querySelectorAll('video');"
+                      + "for(var i=0;i<vs.length;i++){var u=vs[i].currentSrc||vs[i].src;"
+                      + "if(u&&/\\.(m3u8|flv|mpd|mp4)/i.test(u))console.log('WHALEMEDIA:'+u);}}catch(e){}})();",
+                  null);
+            } catch (Throwable ignored) {
+            }
+          }
+
+          @Override
+          public void onLoadResource(WebView wv, String url) {
+            try {
+              handleMedia(url, wv.getUrl());
             } catch (Throwable ignored) {
             }
           }
