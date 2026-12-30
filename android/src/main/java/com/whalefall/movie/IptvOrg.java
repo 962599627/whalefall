@@ -36,33 +36,28 @@ final class IptvOrg {
     void done(List<TvLive.Channel> channels, boolean fromCache, String error);
   }
 
-  /** 1.9.533：实测可用的央视频道备用源（优先于公共列表，放在 IPTV 分组最前）。 */
+  /**
+   * 1.9.550：IPTV 分组全量测速后只保留可用源。
+   *
+   * <p>2026-12-30 对 IPTV 分组 31 个源逐个测试 HLS、首个分片与吞吐，只有以下 3 个达标准可用：
+   * CCTV-13 推荐源约 20Mbps、CCTV-4K 推荐源约 8Mbps、CCTV-4 Europe 约 2.8Mbps。
+   * 其余 24 个公开列表源自建连接被拒/404/超时/低于 2Mbps（含 CCTV-1 0.08Mbps、CCTV-8K
+   * 1.3Mbps），已全部不再展示。
+   */
   static List<TvLive.Channel> curatedCctv() {
     List<TvLive.Channel> out = new ArrayList<>();
     out.add(new TvLive.Channel("央视 · CCTV-13 新闻 · 推荐源", "http://ali-m-l.cztv.com/channels/lantian/channel21/1080p.m3u8", TvLive.GROUP_IPTV));
     out.add(new TvLive.Channel("央视 · CCTV-4K · 推荐源", "http://vip1.xinketongxun.fun:8082/tsfile/live/1026_1.m3u8", TvLive.GROUP_IPTV));
     out.add(new TvLive.Channel("央视 · CCTV-4 Europe · 推荐源", "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cctv_4/live.livx/playlist.m3u8", TvLive.GROUP_IPTV));
-    out.add(new TvLive.Channel("央视 · CCTV-15 音乐 · 推荐源", "http://gmxw.7766.org:808/hls/102/index.m3u8", TvLive.GROUP_IPTV));
-    out.add(new TvLive.Channel("央视 · CCTV-10 科教 · 推荐源", "https://cdn4.skygo.mn/live/disk1/CCTV-10/HLSv3-FTA/CCTV-10.m3u8", TvLive.GROUP_IPTV));
-    out.add(new TvLive.Channel("央视 · CCTV-1 综合 · 推荐源", "https://liveplay-srs.voc.com.cn/hls/tv/134_180adf.m3u8", TvLive.GROUP_IPTV));
-    out.add(new TvLive.Channel("央视 · CCTV-3 综艺 · 推荐源", "http://74.91.26.218:82/live/cctv3hd.m3u8", TvLive.GROUP_IPTV));
     return out;
   }
 
+  /**
+   * 1.9.550：上游列表（iptv-org/缓存/asset）失效源太多，不再合并展示；只返回全量测速后保留的可用源。
+   * 这样即使缓存里有旧的 31 个失效源，也不会渲染出来。
+   */
   static List<TvLive.Channel> withCurated(List<TvLive.Channel> list) {
-    List<TvLive.Channel> out = new ArrayList<>(curatedCctv());
-    java.util.Set<String> urls = new java.util.HashSet<>();
-    for (TvLive.Channel c : out) urls.add(c.url == null ? "" : c.url);
-    if (list != null)
-      for (TvLive.Channel c : list) {
-        if (c == null || c.url == null || urls.contains(c.url)) continue;
-        String n = c.name == null ? "" : c.name.toUpperCase(java.util.Locale.ROOT);
-        if (!c.url.startsWith("http")) continue;
-        if (!(n.contains("CCTV") || (c.name != null && c.name.contains("央视")))) continue;
-        urls.add(c.url);
-        out.add(c);
-      }
-    return out;
+    return curatedCctv();
   }
 
   static File cacheM3u(MainActivity a) {
