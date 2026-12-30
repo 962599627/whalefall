@@ -1453,11 +1453,6 @@ public final class MainActivity extends Activity {
  privateMode = PrivacySpace.active;
  if (privateMode) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
  activeActivity = this;
- // 1.9.539：启动 127.0.0.1:8765 本地 AI/ADB 调试桥（adb forward 后可 curl /state /logs /action）
- try {
- AiBridge.start(this);
- } catch (Throwable ignored) {
- }
  initX5Kernel();
  installPluginCrashGuard();
  // 1.9.485：全局焦点监听——每次焦点转移都记录「从谁到谁 + 来源代码位置」
@@ -1519,6 +1514,12 @@ public final class MainActivity extends Activity {
  applyMobileSystemBars(false);
  }
  prefs = getSharedPreferences(privateMode ? "movie-private" : Prefs.FILE, MODE_PRIVATE);
+ // 1.9.540：prefs 初始化后再启动本地 AI/ADB 调试桥（之前在 prefs 之前调用会被 catch 吞掉）
+ try {
+ AiBridge.start(this);
+ } catch (Throwable error) {
+ AppLog.i("AiBridge", "start error=" + error);
+ }
  // 1.9.327：全新安装默认主题=樱夜（底 #3A1F2B / 选中 #FF8FB1 / 文字 #FFE3EC）；老用户保留原设置
  if (!prefs.contains("theme_key") && !prefs.contains("glass_color")) {
   applyTheme("celadon", prefs);
