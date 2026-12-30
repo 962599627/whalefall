@@ -695,7 +695,10 @@ final class TvLive {
  if (!searching && GROUP_IPTV.equals(page.group) && !page.iptvFilter.isEmpty()) {
  List<Channel> filtered = new ArrayList<>();
  for (Channel c : list)
- if (c.name != null && c.name.startsWith(page.iptvFilter + " · ")) filtered.add(c);
+ if (c.name != null
+ && (c.name.startsWith(page.iptvFilter + " · ")
+ || ("央视".equals(page.iptvFilter)
+ && c.name.toUpperCase(java.util.Locale.ROOT).contains("CCTV")))) filtered.add(c);
  list = filtered;
  }
  if (GROUP_IPTV.equals(page.group)) {
@@ -1189,7 +1192,11 @@ final class TvLive {
  LinearLayout head = a.row();
  head.setGravity(Gravity.CENTER_VERTICAL);
  head.setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(6));
- TextView h = a.text(page.query.isEmpty() ? page.group : "搜索结果", wide ? 15.5f : 15, 0xfff5f7fc);
+ TextView h =
+ a.text(
+ page.query.isEmpty() ? groupLabel(page.group) : "搜索结果",
+ wide ? 15.5f : 15,
+ 0xfff5f7fc);
  h.setTypeface(null, Typeface.BOLD);
  head.addView(h);
  TextView count = a.text(list.size() + " 个", 10.5f, 0xffffb3c8);
@@ -1575,7 +1582,7 @@ final class TvLive {
  infoRow(
  a,
  "分类",
- page.query.isEmpty() ? page.group : chosen.group + " · 搜索"),
+ page.query.isEmpty() ? groupLabel(page.group) : groupLabel(chosen.group) + " · 搜索"),
  new LinearLayout.LayoutParams(-1, -2));
  panel.addView(
  infoRow(
