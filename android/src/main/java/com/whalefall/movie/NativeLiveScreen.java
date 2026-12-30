@@ -46,15 +46,19 @@ final class NativeLiveScreen {
  final java.util.List<String> urls,
  final java.util.Map<String, String> headers) {
  close(a);
- requestHeaders =
+ final java.util.Map<String, String> showHeaders =
  headers == null
  ? java.util.Collections.emptyMap()
  : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
- fallbackUrls = urls == null || urls.isEmpty() ? null : new java.util.ArrayList<>(urls);
- fallbackIndex = 0;
- final String firstUrl =
- fallbackUrls == null ? "" : fallbackUrls.get(0);
+ final java.util.List<String> showUrls =
+ urls == null || urls.isEmpty() ? null : new java.util.ArrayList<>(urls);
+ final String firstUrl = showUrls == null ? "" : showUrls.get(0);
  a.renderPage("", "");
+ // 1.9.547：renderPage → preparePage 会再次 close()，把刚设置的 headers/fallbackUrls 清空；
+ // 必须在 renderPage 之后重新写入，否则源 UA/Cookie 和备用源全部丢失（原生 2004/不再重试）。
+ requestHeaders = showHeaders;
+ fallbackUrls = showUrls;
+ fallbackIndex = 0;
  a.body.setTag("native-live");
  FrameLayout root = a.root;
  root.setBackgroundColor(Color.BLACK);
