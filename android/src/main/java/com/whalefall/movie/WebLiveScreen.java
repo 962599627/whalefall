@@ -58,6 +58,8 @@ final class WebLiveScreen {
         });
     a.body.addView(loadState);
 
+    final boolean[] handedOff = {false};
+    final String liveTitle = title == null ? "网页直播" : title;
     page =
         LiveWebKernel.create(
             a,
@@ -65,6 +67,24 @@ final class WebLiveScreen {
               AppLog.i("WebLive", "error desc=" + description);
               loadState.setText("网页加载失败，点击重新加载");
               loadState.setVisibility(android.view.View.VISIBLE);
+            },
+            (mediaUrl, referer, cookie) -> {
+              // 1.9.532：TV 上网页直播只做取流，抓到真实流后交给 ExoPlayer 硬解（手机保持 WebView）
+              if (!a.isTvDevice() || handedOff[0]) return;
+              if (mediaUrl == null || mediaUrl.isEmpty()) return;
+              handedOff[0] = true;
+              AppLog.i(
+                  "WebLive",
+                  "handoff native title=" + liveTitle + " url=" + mediaUrl);
+              java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+              headers.put("User-Agent", LiveWebKernel.userAgent());
+              headers.put("Referer", referer == null || referer.isEmpty() ? url : referer);
+              if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
+              destroy();
+              a.open(
+                  new MainActivity.Screen(
+                      () -> NativeLiveScreen.show(a, liveTitle, mediaUrl, headers)),
+                  true);
             });
     a.body.addView(
         page.view,

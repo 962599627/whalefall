@@ -29,6 +29,15 @@ final class LiveWebKernel {
     void onLoadError(String description);
   }
 
+  /** 1.9.532：TV 网页直播检测到真实媒体地址时交给原生 ExoPlayer 硬解。 */
+  interface MediaSink {
+    void onMedia(String url, String referer, String cookie);
+  }
+
+  static String userAgent() {
+    return UA;
+  }
+
   static String mode(MainActivity a) {
     String value = a == null ? AUTO : a.prefs.getString(Prefs.LIVE_WEB_KERNEL, AUTO);
     if (X5.equals(value) || SYSTEM.equals(value)) return value;
@@ -50,6 +59,10 @@ final class LiveWebKernel {
 
   /** 1.9.150 构建修复：X5 SDK 未集成（tbssdk jar 仅 export 接口），一律系统 WebView。 */
   static Page create(MainActivity a, ErrorSink sink) {
+    return create(a, sink, null);
+  }
+
+  static Page create(MainActivity a, ErrorSink sink, MediaSink mediaSink) {
     String mode = mode(a);
     if (X5.equals(mode) || AUTO.equals(mode)) {
       AppLog.i(TAG, "mode=" + mode + " used=system reason=x5-sdk-missing");
@@ -58,7 +71,7 @@ final class LiveWebKernel {
       AppLog.i(TAG, "mode=" + mode + " used=system reason=mode-system");
     }
     try {
-      return createSystem(a, sink);
+      return createSystem(a, sink, mediaSink);
     } catch (Throwable error) {
       AppLog.w(TAG, "system webview create failed", error);
       a.toast("网页组件不可用，请重启应用");
@@ -77,8 +90,30 @@ final class LiveWebKernel {
     AppLog.i(TAG, "mode=" + mode + " used=" + (x5 ? "x5" : "system"));
   }
 
+  static boolean isMediaUrl(String url) {
+    if (url == null) return false;
+    String low = url.toLowerCase(java.util.Locale.ROOT);
+    if (low.startsWith("blob:") || low.startsWith("data:")) return false;
+    return low.contains(".m3u8")
+        || low.contains(".flv")
+        || low.contains(".mpd")
+        || low.contains(".mp4");
+  }
+
+  /** 1.9.532：注入 JS 探针，捕获网页播放器设置的媒体地址，交原生 ExoPlayer。 */
+  private static final String HOOK_JS =
+      "(function(){"
+          + "if(window.__wlMediaHook)return;window.__wlMediaHook=1;"
+          + "function R(u){try{if(u&&/\\.(m3u8|flv|mpd|mp4)/i.test(String(u)))console.log('WHALEMEDIA:'+u)}catch(e){}}"
+          + "try{var f=window.fetch;if(f){window.fetch=function(i,o){try{var u=(typeof i==='string')?i:(i&&i.url);R(u)}catch(e){}return f.apply(this,arguments)}}}catch(e){}"
+          + "try{var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{R(u)}catch(e){}return o.apply(this,arguments)}}catch(e){}"
+          + "try{var d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');Object.defineProperty(HTMLMediaElement.prototype,'src',{configurable:true,get:function(){return d.get.call(this)},set:function(v){try{R(v)}catch(e){}return d.set.call(this,v)}})}catch(e){}"
+          + "try{setInterval(function(){try{if(window.Hls&&window.Hls.prototype&&!window.__wlHls){window.__wlHls=1;var p=window.Hls.prototype;if(p.loadSource){var ls=p.loadSource;p.loadSource=function(u){try{R(u)}catch(e){}return ls.apply(this,arguments)}}}}catch(e){}},1200)}catch(e){}"
+          + "})();";
+
   /** 系统 WebView（现状行为：JS/DOM/媒体自动播放 + 错误回调 + 全屏视频）。 */
-  private static Page createSystem(final MainActivity a, final ErrorSink sink) {
+  private static Page createSystem(
+      final MainActivity a, final ErrorSink sink, final MediaSink mediaSink) {
     final WebView view = new WebView(a);
     WebSettings settings = view.getSettings();
     settings.setJavaScriptEnabled(true);
@@ -90,11 +125,62 @@ final class LiveWebKernel {
     }
     settings.setUserAgentString(UA);
     final Page page = new Page(view, false, sink);
+    final java.util.concurrent.atomic.AtomicBoolean mediaHandled =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
     view.setWebViewClient(
         new WebViewClient() {
+          private void handleMedia(String url, String referer) {
+            if (mediaSink == null || url == null || url.isEmpty()) return;
+            if (!isMediaUrl(url)) return;
+            if (!mediaHandled.compareAndSet(false, true)) return;
+            String cookie = "";
+            try {
+              cookie = CookieManager.getInstance().getCookie(url);
+            } catch (Throwable ignored) {
+            }
+            final String mediaUrl = url;
+            final String ref = referer == null ? url : referer;
+            final String ck = cookie == null ? "" : cookie;
+            AppLog.i("WebLive", "media intercept url=" + mediaUrl);
+            a.ui.post(
+                () -> {
+                  try {
+                    mediaSink.onMedia(mediaUrl, ref, ck);
+                  } catch (Throwable ignored) {
+                  }
+                });
+          }
+
+          @Override
+          public android.webkit.WebResourceResponse shouldInterceptRequest(
+              WebView wv, android.webkit.WebResourceRequest request) {
+            try {
+              if (request != null && request.getUrl() != null) {
+                handleMedia(request.getUrl().toString(), wv.getUrl());
+              }
+            } catch (Throwable ignored) {
+            }
+            return null;
+          }
+
+          @Override
+          @SuppressWarnings("deprecation")
+          public android.webkit.WebResourceResponse shouldInterceptRequest(
+              WebView wv, String url) {
+            try {
+              handleMedia(url, wv.getUrl());
+            } catch (Throwable ignored) {
+            }
+            return null;
+          }
+
           @Override
           public void onPageFinished(WebView wv, String url) {
             page.markLoaded();
+            try {
+              wv.evaluateJavascript(HOOK_JS, null);
+            } catch (Throwable ignored) {
+            }
           }
 
           @Override
@@ -106,6 +192,38 @@ final class LiveWebKernel {
         });
     view.setWebChromeClient(
         new WebChromeClient() {
+          @Override
+          public boolean onConsoleMessage(android.webkit.ConsoleMessage cm) {
+            try {
+              if (cm != null
+                  && cm.message() != null
+                  && cm.message().startsWith("WHALEMEDIA:")) {
+                String url = cm.message().substring("WHALEMEDIA:".length());
+                if (mediaSink != null
+                    && isMediaUrl(url)
+                    && mediaHandled.compareAndSet(false, true)) {
+                  String cookie = "";
+                  try {
+                    cookie = CookieManager.getInstance().getCookie(url);
+                  } catch (Throwable ignored) {
+                  }
+                  final String mediaUrl = url;
+                  final String ck = cookie == null ? "" : cookie;
+                  AppLog.i("WebLive", "media js url=" + mediaUrl);
+                  a.ui.post(
+                      () -> {
+                        try {
+                          mediaSink.onMedia(mediaUrl, mediaUrl, ck);
+                        } catch (Throwable ignored) {
+                        }
+                      });
+                }
+              }
+            } catch (Throwable ignored) {
+            }
+            return false;
+          }
+
           @Override
           public void onShowCustomView(View v, CustomViewCallback callback) {
             page.enterFullscreen(a, v, callback);

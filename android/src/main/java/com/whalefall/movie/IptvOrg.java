@@ -23,6 +23,9 @@ final class IptvOrg {
   private IptvOrg() {}
 
   static final String URL_CN = "https://iptv-org.github.io/iptv/countries/cn.m3u";
+  static final String URL_CN_JS = "https://cdn.jsdelivr.net/gh/iptv-org/iptv@master/streams/cn.m3u";
+  static final String URL_CN_RAW =
+      "https://raw.githubusercontent.com/iptv-org/iptv/master/streams/cn.m3u";
   static final String URL_CN_HTTP = "http://iptv-org.github.io/iptv/countries/cn.m3u";
   static final String URL_ZHO_HTTP = "http://iptv-org.github.io/iptv/languages/zho.m3u";
   static final String URL_ZHO = "https://iptv-org.github.io/iptv/languages/zho.m3u";
@@ -143,40 +146,33 @@ final class IptvOrg {
   }
 
   /** 1.9.151：https 证书链不认（老电视）时降级 http，再失败换中文语言列表。 */
+  /**
+   * 1.9.532：按多个镜像依次尝试下载 CN 频道列表。
+   * 之前只尝试 github.io，一旦被网络拦截/超时就回退旧缓存（内有大量失效源）；
+   * 现在轮询 github.io → jsdelivr → raw.githubusercontent → 中文语言列表，任一成功即用。
+   */
   private static Download downloadWithFallback() throws Exception {
-    Exception first;
-    try {
-      String text = httpGet(URL_CN);
-      AppLog.i("IptvOrg", "try=" + URL_CN + " result=ok");
-      return new Download(URL_CN, text);
-    } catch (Exception error) {
-      first = error;
-      AppLog.i(
-          "IptvOrg",
-          "try=" + URL_CN + " result=fail reason=" + error.getClass().getSimpleName());
+    String[] candidates = {
+      URL_CN, URL_CN_JS, URL_CN_RAW, URL_CN_HTTP, URL_ZHO, URL_ZHO_HTTP
+    };
+    Exception last = null;
+    for (String candidate : candidates) {
+      try {
+        String text = httpGet(candidate);
+        if (text != null && (text.startsWith("#EXTM3U") || text.contains("#EXTINF:"))) {
+          AppLog.i("IptvOrg", "try=" + candidate + " result=ok");
+          return new Download(candidate, text);
+        }
+        AppLog.i("IptvOrg", "try=" + candidate + " result=empty");
+      } catch (Exception error) {
+        last = error;
+        AppLog.i(
+            "IptvOrg",
+            "try=" + candidate + " result=fail reason=" + error.getClass().getSimpleName());
+      }
     }
-    // 仅在 SSL/证书异常时降级到 HTTP（公开列表，不涉及用户数据）
-    if (!isSslRelated(first)) throw first;
-    try {
-      String text = httpGet(URL_CN_HTTP);
-      AppLog.i("IptvOrg", "try=" + URL_CN_HTTP + " result=ok");
-      return new Download(URL_CN_HTTP, text);
-    } catch (Exception error) {
-      AppLog.i(
-          "IptvOrg",
-          "try=" + URL_CN_HTTP + " result=fail reason=" + error.getClass().getSimpleName());
-    }
-    try {
-      String text = httpGet(URL_ZHO_HTTP);
-      AppLog.i("IptvOrg", "try=" + URL_ZHO_HTTP + " result=ok");
-      return new Download(URL_ZHO_HTTP, text);
-    } catch (Exception error) {
-      AppLog.i(
-          "IptvOrg",
-          "try=" + URL_ZHO_HTTP + " result=fail reason=" + error.getClass().getSimpleName());
-      error.addSuppressed(first);
-      throw error;
-    }
+    if (last != null) throw last;
+    throw new IOException("no iptv source available");
   }
 
   private static boolean isSslRelated(Throwable error) {

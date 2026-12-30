@@ -21,13 +21,35 @@ final class NativeLiveScreen {
  private static java.util.List<String> fallbackUrls;
  private static int fallbackIndex;
  private static android.view.Surface currentSurface;
+ private static java.util.Map<String, String> requestHeaders =
+ java.util.Collections.emptyMap();
 
  static void show(final MainActivity a, final String name, final String url) {
- show(a, name, java.util.Collections.singletonList(url));
+ show(a, name, java.util.Collections.singletonList(url), null);
+ }
+
+ static void show(
+ final MainActivity a,
+ final String name,
+ final String url,
+ final java.util.Map<String, String> headers) {
+ show(a, name, java.util.Collections.singletonList(url), headers);
  }
 
  static void show(final MainActivity a, final String name, final java.util.List<String> urls) {
+ show(a, name, urls, null);
+ }
+
+ static void show(
+ final MainActivity a,
+ final String name,
+ final java.util.List<String> urls,
+ final java.util.Map<String, String> headers) {
  close(a);
+ requestHeaders =
+ headers == null
+ ? java.util.Collections.emptyMap()
+ : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
  fallbackUrls = urls == null || urls.isEmpty() ? null : new java.util.ArrayList<>(urls);
  fallbackIndex = 0;
  final String firstUrl =
@@ -100,7 +122,7 @@ final class NativeLiveScreen {
  try {
  MoviePlayer candidate = new MoviePlayer(a);
  candidate.configureDefaultAudio();
- candidate.setDataSource(a, Uri.parse(url), java.util.Collections.emptyMap());
+ candidate.setDataSource(a, Uri.parse(url), requestHeaders);
  candidate.setSurface(surface);
  candidate.setOnPreparedListener(
  p -> {
@@ -161,6 +183,7 @@ final class NativeLiveScreen {
  }
  fallbackUrls = null;
  fallbackIndex = 0;
+ requestHeaders = java.util.Collections.emptyMap();
  currentSurface = null;
  }
 
