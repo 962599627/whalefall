@@ -2,6 +2,7 @@ package com.whalefall.movie;
 
 import android.animation.ArgbEvaluator;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.TextView;
@@ -18,6 +19,9 @@ final class FocusMotion {
  int targetColor, color, stroke, text, normal, active, idleText, activeText, radiusPx;
  float scale = 1, elevation, gain = 1;
  boolean ready, pressed, border;
+ /** 1.9.558：记录控件原始背景；失焦后恢复它，不能把 FocusMotion 的 flat normal 色永久写入。 */
+ Drawable baseBackground;
+ boolean baseCaptured;
  }
 
  static boolean hasDirectScrollChild(ViewGroup g) {
@@ -100,6 +104,30 @@ final class FocusMotion {
  state.gain = 1f; // 1.9.72：焦点不缩放（设计规范禁止 scale/溢出）
  state.radiusPx = a.dp(radius);
  state.background.setCornerRadius(state.radiusPx);
+ if (!state.baseCaptured) {
+ state.baseCaptured = true;
+ Drawable original = view.getBackground();
+ if (original != null && original != state.background) state.baseBackground = original;
+ }
+ // 失焦必须回到原背景（玻璃卡片/选中背景），不能停留在 FocusMotion 的 normal 纯色。
+ if (!focused && state.baseBackground != null) {
+ cancel(state);
+ state.pressed = false;
+ state.emphasis.snap(0);
+ state.compression.snap(0);
+ state.targetColor = normal;
+ state.color = normal;
+ state.stroke = 0x00f5f5f7;
+ state.text = idleText;
+ view.animate().cancel();
+ if (view.getBackground() != state.baseBackground) view.setBackground(state.baseBackground);
+ if (view instanceof TextView) ((TextView) view).setTextColor(idleText);
+ view.setScaleX(1f);
+ view.setScaleY(1f);
+ view.setAlpha(1f);
+ view.setElevation(0f);
+ return;
+ }
  if (view.getBackground() != state.background) view.setBackground(state.background);
  if (!focused) {
  state.pressed = false;
