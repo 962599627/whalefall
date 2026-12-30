@@ -37,8 +37,7 @@ final class VideoWallpaper extends FrameLayout {
     private android.view.TextureView textureView;
     private android.view.Surface textureSurface;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** 1.9.564：高帧率 4K 文件优先走系统 MediaPlayer，Exo 对 4K120/level 6.0 会拒绝。 */
-    private boolean useExo = Build.VERSION.SDK_INT >= 26;
+    private final boolean useExo = Build.VERSION.SDK_INT >= 26;
     private boolean released, moving, firstFrame;
     /** 1.9.220：性能观测。 */
     private String codecName = "?";
@@ -146,26 +145,6 @@ final class VideoWallpaper extends FrameLayout {
     VideoWallpaper(MainActivity host) {
         super(host);
         this.host = host;
-        if (useExo) {
-            try {
-                WallpaperTarget.Probe wp = WallpaperTarget.probe(file(host));
-                boolean highFps4k =
-                        (wp.width >= 3840 || wp.height >= 3840 || wp.width >= 3600)
-                                && wp.fps > 60.5f;
-                if (highFps4k) {
-                    useExo = false;
-                    AppLog.i(
-                            "Wallpaper",
-                            "video engine=mediaplayer reason=high-fps-4k source="
-                                    + wp.width
-                                    + "x"
-                                    + wp.height
-                                    + "@"
-                                    + Math.round(wp.fps));
-                }
-            } catch (Throwable ignored) {
-            }
-        }
         setTag("wallpaper-video");
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dim = new View(host);
