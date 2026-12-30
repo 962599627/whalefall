@@ -987,7 +987,7 @@ final class PlayerChrome {
  * 「正在加载」+ 400ms 省略号（TV 无）、条件进度条、失败态、150ms 进出场。
  */
  static final class LoadingLayer extends FrameLayout {
- static final long FRAME_MS = 280L;
+ static final long FRAME_NANOS = 1_000_000_000L / 24L;
  static final long CROSS_MS = 140L;
  static final long GLOW_MS = 2400L;
  static final long FLOAT_MS = 3200L;
@@ -1018,15 +1018,47 @@ final class PlayerChrome {
 
  ValueAnimator crossAnimator, glowAnimator, floatAnimator, fadeAnimator;
 
- final Runnable frameTicker =
- new Runnable() {
- @Override
- public void run() {
- if (!active || paused || !isShown()) return;
- crossFade();
- a.ui.postDelayed(this, FRAME_MS);
+ private android.view.Choreographer.FrameCallback frameCallback;
+ private long frameStartNanos;
+
+ private void startFrameLoop() {
+ stopFrameLoop();
+ if (frames == null || frames.length == 0) return;
+ final android.view.Choreographer ch = android.view.Choreographer.getInstance();
+ frameStartNanos = System.nanoTime();
+ frameIndex = 0;
+ frameA.setImageBitmap(frames[0]);
+ frameA.setAlpha(1f);
+ frameB.setAlpha(0f);
+ frameCallback =
+ new android.view.Choreographer.FrameCallback() {
+ public void doFrame(long frameTimeNanos) {
+ if (!active || paused || !isShown() || frameCallback != this) return;
+ try {
+ long elapsed = Math.max(0L, frameTimeNanos - frameStartNanos);
+ int idx = (int) ((elapsed / FRAME_NANOS) % frames.length);
+ if (idx != frameIndex) {
+ frameIndex = idx;
+ frameA.setImageBitmap(frames[idx]);
+ }
+ } catch (Throwable ignored) {
+ }
+ ch.postFrameCallback(this);
  }
  };
+ ch.postFrameCallback(frameCallback);
+ }
+
+ private void stopFrameLoop() {
+ if (frameCallback != null) {
+ try {
+ android.view.Choreographer.getInstance().removeFrameCallback(frameCallback);
+ } catch (Throwable ignored) {
+ }
+ frameCallback = null;
+ }
+ }
+
  Runnable hideTask;
  final Runnable dotsTicker =
  new Runnable() {
@@ -1165,7 +1197,7 @@ final class PlayerChrome {
  + " layerVisible="
  + (getVisibility() == View.VISIBLE)
  + " frames="
- + (frames != null && frames.length == 7));
+ + (frames != null ? frames.length : 0));
  if (value) showLayer();
  else hideLayer();
  }
@@ -1255,7 +1287,7 @@ final class PlayerChrome {
 
  /** 1.8.3：立即停止帧 ticker/光晕/浮动/淡入淡出，播放开始后不留 280ms 周期任务。 */
  void stopAnimationsNow() {
- a.ui.removeCallbacks(frameTicker);
+ stopFrameLoop();
  a.ui.removeCallbacks(dotsTicker);
  if (hideTask != null) {
  a.ui.removeCallbacks(hideTask);
@@ -1289,47 +1321,31 @@ final class PlayerChrome {
 
  private void start() {
  paused = false;
+ refreshBaseOffset();
  ensureFrames(a);
  if (frames == null || frames.length == 0) return;
- // 1.8.0 安全模式：不做帧切换/光晕/浮动/省略号，只显示静态帧，减少重绘
- if (SafeMode.enabled(a)) {
  frameA.setImageBitmap(frames[0]);
  frameA.setAlpha(1f);
  frameB.setAlpha(0f);
+ frameIndex = 0;
  glow.setBreath(0.5f);
  glowBox.setScaleX(1f);
  glowBox.setScaleY(1f);
+ column.setTranslationY(baseOffsetY);
+ if (SafeMode.enabled(a)) {
  AppLog.i("SafeMode", "loading animation disabled (static frame)");
  return;
  }
- if (frameA.getDrawable() == null) {
- frameIndex = 0;
- frameA.setImageBitmap(frames[0]);
- frameA.setAlpha(1f);
- frameB.setAlpha(0f);
- showingA = true;
- }
- refreshBaseOffset();
  boolean reduced = false;
  try {
  reduced = a.prefs.getBoolean(Prefs.REDUCED, false);
  } catch (Throwable ignored) {
  }
  lowPower = reduced || isLowRam(a);
- a.ui.removeCallbacks(frameTicker);
- a.ui.postDelayed(frameTicker, FRAME_MS);
+ startFrameLoop();
  if (!tv && !lowPower) {
  a.ui.removeCallbacks(dotsTicker);
  a.ui.postDelayed(dotsTicker, DOTS_MS);
- }
- if (!lowPower) {
- startGlow();
- startFloat();
- } else {
- glow.setBreath(0.5f);
- glowBox.setScaleX(1f);
- glowBox.setScaleY(1f);
- AppLog.i("PlayerChrome", "loading low-power mode (frames only)");
  }
  }
 
@@ -1431,7 +1447,7 @@ final class PlayerChrome {
  if (frames != null || framesLoading) return;
  framesLoading = true;
  try {
- Bitmap[] cache = new Bitmap[7];
+ Bitmap[] cache = new Bitmap[24];
  for (int i = 0; i < cache.length; i++) {
  String name =
  String.format(

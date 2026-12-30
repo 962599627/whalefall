@@ -29,7 +29,8 @@ final class WhaleLoadingView extends FrameLayout {
  static final int MEDIUM = 140;
  static final int LARGE = 168;
 
- private static final long FRAME_MS = 280L;
+ /** 1.9.530：24 帧 @ 24fps 循环（时间基准 Choreographer，避免 Handler 漂移）。 */
+ private static final long FRAME_NANOS = 1_000_000_000L / 24L;
  private static final long CROSS_MS = 140L;
  private static final long GLOW_MS = 2400L;
  private static final long FLOAT_MS = 3200L;
@@ -54,36 +55,57 @@ final class WhaleLoadingView extends FrameLayout {
  private float baseOffsetY;
  private ValueAnimator crossAnimator, glowAnimator, floatAnimator, fadeAnimator;
 
- private final Runnable ticker =
- new Runnable() {
- @Override
- public void run() {
- if (!running) return;
+ private android.view.Choreographer.FrameCallback frameCallback;
+ private long frameStartNanos;
+
+ private void startFrameLoop() {
+ stopFrameLoop();
+ if (frames == null || frames.length == 0) return;
+ final android.view.Choreographer ch = android.view.Choreographer.getInstance();
+ frameStartNanos = System.nanoTime();
+ frameIndex = 0;
+ frameCallback =
+ new android.view.Choreographer.FrameCallback() {
+ public void doFrame(long frameTimeNanos) {
+ if (!running || frameCallback != this) return;
  if (!isShown()) {
- // 页面不可见/被移除：停止 280ms 周期任务，避免后台继续重绘
  running = false;
- a.ui.removeCallbacks(this);
+ stopFrameLoop();
  return;
  }
- // 1.8.5：安全模式/减少动画开启后立即退化为静态帧并停 ticker
  if (SafeMode.enabled(a) || reduced) {
- java.util.List<Bitmap> cache =
- frames == null ? null : java.util.Arrays.asList(frames);
- if (cache != null && !cache.isEmpty() && frameA != null) {
- frameA.setImageBitmap(cache.get(0));
+ if (frames != null && frames.length > 0 && frameA != null) {
+ frameA.setImageBitmap(frames[0]);
  frameA.setAlpha(1f);
- frameB.setAlpha(0f);
  }
  running = false;
- a.ui.removeCallbacks(this);
- if (glowAnimator != null) glowAnimator.cancel();
- if (floatAnimator != null) floatAnimator.cancel();
+ stopFrameLoop();
  return;
  }
- crossFade();
- a.ui.postDelayed(this, FRAME_MS);
+ try {
+ long elapsed = Math.max(0L, frameTimeNanos - frameStartNanos);
+ int idx = (int) ((elapsed / FRAME_NANOS) % frames.length);
+ if (idx != frameIndex) {
+ frameIndex = idx;
+ frameA.setImageBitmap(frames[idx]);
+ }
+ } catch (Throwable ignored) {
+ }
+ ch.postFrameCallback(this);
  }
  };
+ ch.postFrameCallback(frameCallback);
+ }
+
+ private void stopFrameLoop() {
+ if (frameCallback != null) {
+ try {
+ android.view.Choreographer.getInstance().removeFrameCallback(frameCallback);
+ } catch (Throwable ignored) {
+ }
+ frameCallback = null;
+ }
+ }
 
  WhaleLoadingView(MainActivity a, int sizeDp, boolean simplified) {
  super(a);
@@ -102,10 +124,7 @@ final class WhaleLoadingView extends FrameLayout {
  column = a.vertical();
  column.setGravity(Gravity.CENTER_HORIZONTAL);
  glowBox = new FrameLayout(a);
- if (!simplified) {
- glow = new Glow(a);
- glowBox.addView(glow, new FrameLayout.LayoutParams(-1, -1));
- }
+ // 1.9.530：只用新 24 帧序列，不再使用旧的蓝粉光晕动画
  FrameLayout frameBox = new FrameLayout(a);
  frameA = new ImageView(a);
  frameA.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -151,26 +170,18 @@ final class WhaleLoadingView extends FrameLayout {
  ensureFrames(a);
  Bitmap[] cache = frames;
  if (cache == null || cache.length == 0) return;
- frameA.setImageBitmap(cache[frameIndex]);
+ frameIndex = 0;
+ frameA.setImageBitmap(cache[0]);
  frameA.setAlpha(1f);
  frameB.setAlpha(0f);
- if (SafeMode.enabled(a) || reduced || simplified) {
- glowBox.setScaleX(1f);
- glowBox.setScaleY(1f);
- if (glow != null) glow.setBreath(0.5f);
- if (simplified || SafeMode.enabled(a) || reduced) return;
- }
- a.ui.removeCallbacks(ticker);
- a.ui.postDelayed(ticker, FRAME_MS);
- if (!simplified) {
- startGlow();
- startFloat();
- }
+ // 1.9.530：SMALL/MEDIUM/LARGE 全部播新 24 帧（简化版不再静态），安全模式/减少动画保持首帧
+ if (SafeMode.enabled(a) || reduced) return;
+ startFrameLoop();
  }
 
  void stop() {
  running = false;
- a.ui.removeCallbacks(ticker);
+ stopFrameLoop();
  if (crossAnimator != null) crossAnimator.cancel();
  if (glowAnimator != null) glowAnimator.cancel();
  if (floatAnimator != null) floatAnimator.cancel();
@@ -185,7 +196,7 @@ final class WhaleLoadingView extends FrameLayout {
 
  void release() {
  running = false;
- a.ui.removeCallbacks(ticker);
+ stopFrameLoop();
  if (crossAnimator != null) crossAnimator.cancel();
  if (glowAnimator != null) glowAnimator.cancel();
  if (floatAnimator != null) floatAnimator.cancel();
@@ -195,7 +206,7 @@ final class WhaleLoadingView extends FrameLayout {
  }
 
  private void restartAnimation() {
- a.ui.removeCallbacks(ticker);
+ stopFrameLoop();
  if (crossAnimator != null) crossAnimator.cancel();
  if (glowAnimator != null) glowAnimator.cancel();
  if (floatAnimator != null) floatAnimator.cancel();
@@ -279,7 +290,7 @@ final class WhaleLoadingView extends FrameLayout {
  @Override
  protected void onDetachedFromWindow() {
  running = false;
- a.ui.removeCallbacks(ticker);
+ stopFrameLoop();
  release();
  super.onDetachedFromWindow();
  }
@@ -288,7 +299,7 @@ final class WhaleLoadingView extends FrameLayout {
  protected void onWindowVisibilityChanged(int visibility) {
  super.onWindowVisibilityChanged(visibility);
  if (visibility != View.VISIBLE) {
- a.ui.removeCallbacks(ticker);
+ stopFrameLoop();
  if (glowAnimator != null) glowAnimator.cancel();
  if (floatAnimator != null) floatAnimator.cancel();
  if (crossAnimator != null) crossAnimator.cancel();
@@ -301,7 +312,7 @@ final class WhaleLoadingView extends FrameLayout {
  if (frames != null || framesLoading) return;
  framesLoading = true;
  try {
- Bitmap[] cache = new Bitmap[7];
+ Bitmap[] cache = new Bitmap[24];
  for (int i = 0; i < cache.length; i++) {
  String name = String.format(java.util.Locale.ROOT, "loading/frame_%02d.webp", i + 1);
  try (InputStream in = a.getAssets().open(name)) {
