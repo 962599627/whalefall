@@ -1201,6 +1201,7 @@ final class PlaybackController {
  private static void minimizeOverlay(MainActivity a) {
  a.miniMode = true;
  a.overlayMiniActive = true;
+ a.expandedOverDetail = false;
  a.miniTransitionGuard = true;
  a.ui.post(
  () -> {
@@ -2345,6 +2346,12 @@ final class PlaybackController {
  if (a.playerChrome != null && a.playerChrome.seekHint != null) {
  a.playerChrome.seekHint.setText(msg);
  }
+ a.showPlayerSeekHint(
+ a.seekGesture.direction > 0,
+ accel,
+ a.seekGesture.target,
+ a.seekGesture.duration,
+ seekSpeed);
  }
 
  /** 1.9.120：seek 节流 + 软件解码降级（防止硬件解码器被频繁 seek 搞崩）。 */
@@ -2895,7 +2902,7 @@ final class PlaybackController {
 
  static boolean dispatchPlaybackKey(MainActivity a, KeyEvent event) {
  if (a.current == null
- || !a.current.player
+ || !(a.current.player || a.expandedOverDetail)
  || a.miniMode
  || (a.playbackControls != null && a.playbackControls.dialogOpen)) return false;
  int key = event.getKeyCode();
@@ -2949,7 +2956,9 @@ final class PlaybackController {
  if (a.controlsVisible && navKey && !a.seekGesture.active) {
  View timeline = a.playbackControls == null ? null : a.playbackControls.timeline;
  boolean onControl = focus != null && focus != a.root && focus != timeline;
- if (onControl) {
+ boolean onPlayPause =
+ focus != null && "play-pause".equals(String.valueOf(focus.getTag()));
+ if (onControl && !(horizontal && onPlayPause)) {
  AppLog.i(
  "TvKey",
  "page=player controls=visible focus="
@@ -3006,11 +3015,14 @@ final class PlaybackController {
  }
  return true;
  }
+ boolean focusOnPlayPause =
+ focus != null && "play-pause".equals(String.valueOf(focus.getTag()));
  if (horizontal
  && !a.isLive()
  && (a.seekGesture.active
  || !a.controlsVisible
  || focus == a.root
+ || focusOnPlayPause
  || a.playbackControls != null && focus == a.playbackControls.timeline)) {
  int direction = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
  // 1.9.124：长按保留连续推进，但实际 seek 统一由 finishSeek/seekCommit 节流

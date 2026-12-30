@@ -425,6 +425,9 @@ public final class MainActivity extends Activity {
  boolean bgPlayback;
  /** 1.9.147：控制条隐藏时左右键直接 ±10 秒的提示气泡（独立于控制条，不唤出控制条）。 */
  TextView playerSeekHint;
+ LinearLayout playerSeekBadge;
+ SeekIconView playerSeekIcon;
+ SeekProgressView playerSeekProgress;
  Runnable playerSeekHintHide;
 
  android.media.AudioManager bgAudioManager;
@@ -529,6 +532,39 @@ public final class MainActivity extends Activity {
  TextView playStatus, playClock;
  final SeekGesture seekGesture = new SeekGesture();
  String seekStatus = "";
+ /** 1.9.527：隐藏控制条时长按快进的平滑推进（不依赖遥控重复键频率）。 */
+ final Runnable hiddenSeekPulse =
+ new Runnable() {
+ public void run() {
+ if (!seekGesture.active
+ || current == null
+ || !(current.player || expandedOverDetail)
+ || controlsVisible
+ || miniMode
+ || player == null
+ || !prepared) {
+ return;
+ }
+ long now = android.os.SystemClock.uptimeMillis();
+ seekGesture.advance(now);
+ int target = seekGesture.target;
+ PlaybackController.seekCommit(MainActivity.this, target, false);
+ int dur = 0;
+ try {
+ dur = Math.max(0, player.getDuration());
+ } catch (Throwable ignored) {
+ }
+ showPlayerSeekHint(
+ seekGesture.direction > 0, true, target, dur, seekGesture.stepMs);
+ ui.postDelayed(this, 80);
+ }
+ };
+
+ /** 全屏播放判定：普通播放页，或从详情小窗放大的全屏播放（current 仍是详情）。 */
+ boolean isFullscreenPlayback() {
+ return current != null && (current.player || expandedOverDetail);
+ }
+
  final Runnable seekPulse =
  new Runnable() {
  public void run() {
@@ -536,7 +572,7 @@ public final class MainActivity extends Activity {
  if (player == null
  || !prepared
  || current == null
- || !current.player
+ || !(current.player || expandedOverDetail)
  || miniMode
  || !foreground) {
  finishSeek(false);
@@ -3098,7 +3134,8 @@ public final class MainActivity extends Activity {
 
  @Override
  public void onBackPressed() {
- restoreUiState("back");
+ // 1.9.527：不能在这里先 restoreUiState——它会清掉 expandedOverDetail/miniMode，
+ // 导致「详情小窗放大成全屏后按返回」直接走普通页面 pop 回主页。
  // 1.9.168：IPTV 选择器自绘面板优先关闭
  if (IptvPickerPanel.handleBack()) {
  AppLog.i("IptvOrg", "picker close source=back");
@@ -3982,7 +4019,7 @@ public final class MainActivity extends Activity {
  // 1.9.383：只有「目标页是详情页」才允许拦截；回首页/切 tab/换片等一律真释放，
  // 否则小窗与后台播放会残留到其它页面（真机日志：blocked reason=mini from=page）。
  if (miniMode && current != null && !current.player) {
- if (current.detail) {
+ if (current.detail && "page".equals(reason)) {
  AppLog.i("Playback", "release blocked reason=mini from=" + reason);
  return;
  }
@@ -4288,8 +4325,10 @@ public final class MainActivity extends Activity {
  boolean handleHiddenSeekKey(KeyEvent event) {
  int code = event.getKeyCode();
  if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
- if (current == null || !current.player || controlsVisible || isLive()) return false;
- // 1.9.148：小窗、未就绪/无时长时放行，去唤起控制条处理
+ if (current == null
+ || !(current.player || expandedOverDetail)
+ || controlsVisible
+ || isLive()) return false;
  if (miniMode) return false;
  if (player == null || !prepared) return false;
  int duration = 0;
@@ -4299,80 +4338,217 @@ public final class MainActivity extends Activity {
  }
  if (duration <= 0) return false;
  boolean forward = code == KeyEvent.KEYCODE_DPAD_RIGHT;
- int delta = forward ? 10000 : -10000;
- int base = 0;
+ int direction = forward ? 1 : -1;
+ int action = event.getAction();
+ long now = android.os.SystemClock.uptimeMillis();
+ if (action == KeyEvent.ACTION_UP) {
+ ui.removeCallbacks(hiddenSeekPulse);
  try {
- base = Math.max(0, player.getCurrentPosition());
+ if (seekGesture.active && seekGesture.direction == direction) {
+ seekGesture.advance(now);
+ int target = seekGesture.target;
+ seekGesture.cancel();
+ PlaybackController.seekCommit(this, target, true);
+ showPlayerSeekHint(forward, false, target, duration, 0);
+ AppLog.i(
+ "Player",
+ "key=" + (forward ? "right" : "left") + " hidden=true action=seek-up target=" + target);
+ }
  } catch (Throwable ignored) {
  }
- int target = Math.max(0, Math.min(duration, base + delta));
- int action = event.getAction();
- if (action == KeyEvent.ACTION_UP) return true;
+ return true;
+ }
  if (action != KeyEvent.ACTION_DOWN) return false;
- if (event.getRepeatCount() == 0) {
- PlaybackController.seekRelative(this, delta);
- AppLog.i(
- "Player",
- "key=" + (forward ? "right" : "left") + " hidden=true action=seek-relative");
- showPlayerSeekHint(forward, false, target, duration);
+ int position = 0;
+ try {
+ position = Math.max(0, player.getCurrentPosition());
+ } catch (Throwable ignored) {
+ }
+ int base;
+ if (seekGesture.active) {
+ base = seekGesture.target;
+ } else if (pendingSeek >= 0) {
+ base = pendingSeek;
+ } else if (playbackControls != null
+ && playbackControls.lastSeekTargetMs >= 0
+ && now - playbackControls.lastSeekTimeMs < 1500) {
+ base = playbackControls.lastSeekTargetMs;
  } else {
+ base = position;
+ }
+ if (event.getRepeatCount() == 0) {
+ if (seekGesture.active) seekGesture.cancel();
+ seekGesture.begin(direction, base, duration, now);
+ int target = seekGesture.target;
+ PlaybackController.seekCommit(this, target, true);
  AppLog.i(
  "Player",
- "key="
- + (forward ? "right" : "left")
- + " hidden=true repeat="
- + event.getRepeatCount()
- + " action=hint-only");
- showPlayerSeekHint(forward, true, target, duration);
+ "key=" + (forward ? "right" : "left") + " hidden=true action=seek-down target=" + target);
+ showPlayerSeekHint(forward, false, target, duration, 0);
+ ui.removeCallbacks(hiddenSeekPulse);
+ ui.postDelayed(hiddenSeekPulse, 80);
+ } else {
+ if (!seekGesture.active || seekGesture.direction != direction) {
+ seekGesture.begin(direction, base, duration, now);
+ }
+ ui.removeCallbacks(hiddenSeekPulse);
+ ui.postDelayed(hiddenSeekPulse, 80);
  }
  return true;
  }
 
  /** 隐藏控制条时的独立提示气泡（不依赖控制条，控制条隐藏也能看到）。 */
  void showPlayerSeekHint(boolean forward, boolean holding) {
- showPlayerSeekHint(forward, holding, -1, 0);
+ showPlayerSeekHint(forward, holding, -1, 0, 0);
  }
 
  /** 1.9.148：提示气泡显示 seek 后的目标位置。 */
  void showPlayerSeekHint(boolean forward, boolean holding, int target, int duration) {
+ showPlayerSeekHint(forward, holding, target, duration, 0);
+ }
+
+ /** 1.9.527：TVBox 风格右上角快进/快退 OSD（时间 + 双三角 + 进度条）。 */
+ void showPlayerSeekHint(
+ boolean forward, boolean holding, int target, int duration, int stepMs) {
  if (playbackLayer == null) return;
  try {
- if (playerSeekHint == null) {
- playerSeekHint = text("", 13, 0xffffffff);
- playerSeekHint.setGravity(Gravity.CENTER);
- playerSeekHint.setPadding(dp(14), dp(8), dp(14), dp(8));
- playerSeekHint.setBackground(
- UiTokens.round(this, UiTokens.RADIUS_16, 0xb3000000, UiTokens.STROKE_SOFT));
- playerSeekHint.setShadowLayer(dp(6), 0, dp(2), 0xcc000000);
+ if (playerSeekBadge == null) {
+ LinearLayout badge = new LinearLayout(this);
+ badge.setOrientation(LinearLayout.VERTICAL);
+ badge.setGravity(Gravity.END);
+ badge.setFocusable(false);
+ badge.setClickable(false);
+ LinearLayout topRow = new LinearLayout(this);
+ topRow.setOrientation(LinearLayout.HORIZONTAL);
+ topRow.setGravity(Gravity.CENTER_VERTICAL);
+ TextView time = text("", 15, 0xffffffff);
+ time.setTypeface(null, android.graphics.Typeface.BOLD);
+ time.setShadowLayer(dp(6), 0, dp(2), 0xcc000000);
+ topRow.addView(time, new LinearLayout.LayoutParams(-2, -2));
+ SeekIconView icon = new SeekIconView(this);
+ LinearLayout.LayoutParams iconLp =
+ new LinearLayout.LayoutParams(dp(26), dp(18));
+ iconLp.leftMargin = dp(8);
+ topRow.addView(icon, iconLp);
+ badge.addView(topRow, new LinearLayout.LayoutParams(-2, -2));
+ SeekProgressView progress = new SeekProgressView(this);
+ LinearLayout.LayoutParams progLp =
+ new LinearLayout.LayoutParams(dp(210), dp(4));
+ progLp.topMargin = dp(4);
+ progLp.gravity = Gravity.END;
+ badge.addView(progress, progLp);
  FrameLayout.LayoutParams lp =
- new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
- lp.bottomMargin = dp(96);
- playbackLayer.addView(playerSeekHint, lp);
+ new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+ lp.topMargin = dp(28);
+ lp.rightMargin = dp(32);
+ playbackLayer.addView(badge, lp);
+ playerSeekBadge = badge;
+ playerSeekIcon = icon;
+ playerSeekProgress = progress;
+ playerSeekHint = time;
  }
- String base = forward ? "快进 10 秒" : "快退 10 秒";
+ playerSeekIcon.setDirection(forward ? 1 : -1);
  if (duration <= 0) duration = player == null ? 0 : Math.max(0, player.getDuration());
  int position =
  target >= 0
  ? target
  : (player == null ? 0 : Math.max(0, player.getCurrentPosition()));
  if (duration > 0) {
- base +=
- " · "
- + PlaybackController.formatTime(position)
+ playerSeekHint.setText(
+ PlaybackController.formatTime(position)
  + " / "
- + PlaybackController.formatTime(duration);
+ + PlaybackController.formatTime(duration));
+ playerSeekProgress.setProgress(position / (float) duration);
+ } else {
+ playerSeekHint.setText(PlaybackController.formatTime(position));
+ playerSeekProgress.setProgress(0f);
  }
- if (holding) base += " · 按住不重复跳转";
- playerSeekHint.setText(base);
- playerSeekHint.setVisibility(View.VISIBLE);
- playerSeekHint.bringToFront();
+ playerSeekBadge.setVisibility(View.VISIBLE);
+ playerSeekBadge.bringToFront();
  if (playerSeekHintHide != null) ui.removeCallbacks(playerSeekHintHide);
  playerSeekHintHide =
  () -> {
- if (playerSeekHint != null) playerSeekHint.setVisibility(View.GONE);
+ if (playerSeekBadge != null) playerSeekBadge.setVisibility(View.GONE);
  };
- ui.postDelayed(playerSeekHintHide, 1200);
+ ui.postDelayed(playerSeekHintHide, holding ? 1600 : 1200);
  } catch (Throwable ignored) {
+ }
+ }
+
+ /** 1.9.527：快进/快退双三角小图标。 */
+ static final class SeekIconView extends View {
+ int direction = 1;
+
+ SeekIconView(android.content.Context c) {
+ super(c);
+ }
+
+ void setDirection(int dir) {
+ direction = dir;
+ invalidate();
+ }
+
+ @Override
+ protected void onDraw(android.graphics.Canvas canvas) {
+ super.onDraw(canvas);
+ try {
+ float w = getWidth(), h = getHeight();
+ Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+ paint.setColor(0xffffffff);
+ float cy = h / 2f;
+ float triH = h * 0.58f;
+ float triW = w * 0.24f;
+ for (int i = 0; i < 2; i++) {
+ Path path = new Path();
+ if (direction > 0) {
+ float x = w * 0.14f + i * w * 0.30f;
+ path.moveTo(x, cy - triH / 2f);
+ path.lineTo(x + triW, cy);
+ path.lineTo(x, cy + triH / 2f);
+ } else {
+ float x = w * 0.86f - i * w * 0.30f;
+ path.moveTo(x, cy - triH / 2f);
+ path.lineTo(x - triW, cy);
+ path.lineTo(x, cy + triH / 2f);
+ }
+ path.close();
+ canvas.drawPath(path, paint);
+ }
+ } catch (Throwable ignored) {
+ }
+ }
+ }
+
+ /** 1.9.527：快进进度条（TVBox 风格细线）。 */
+ static final class SeekProgressView extends View {
+ float progress;
+
+ SeekProgressView(android.content.Context c) {
+ super(c);
+ }
+
+ void setProgress(float p) {
+ progress = Math.max(0f, Math.min(1f, p));
+ invalidate();
+ }
+
+ @Override
+ protected void onDraw(android.graphics.Canvas canvas) {
+ super.onDraw(canvas);
+ try {
+ float w = getWidth(), h = getHeight();
+ if (w <= 0 || h <= 0) return;
+ float r = h / 2f;
+ Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+ paint.setColor(0x88ffffff);
+ canvas.drawRoundRect(0, 0, w, h, r, r, paint);
+ float fw = w * progress;
+ if (fw > 0) {
+ paint.setColor(0xff4fd8ff);
+ canvas.drawRoundRect(0, 0, fw, h, r, r, paint);
+ }
+ } catch (Throwable ignored) {
+ }
  }
  }
 
@@ -4451,7 +4627,7 @@ public final class MainActivity extends Activity {
  // 1.9.102：播放器控制条任何按键输入都重置自动隐藏计时
  if (event.getAction() == KeyEvent.ACTION_DOWN
  && current != null
- && current.player
+ && (current.player || expandedOverDetail)
  && controlsVisible) {
  lastPlayerKey = KeyEvent.keyCodeToString(pressed);
  PlaybackController.scheduleHide(this);
@@ -4467,7 +4643,7 @@ public final class MainActivity extends Activity {
  if (event.getAction() == KeyEvent.ACTION_DOWN
  && focusKey
  && current != null
- && current.player
+ && (current.player || expandedOverDetail)
  && !controlsVisible) {
  AppLog.i(
  "PlayerChrome",
@@ -4477,7 +4653,7 @@ public final class MainActivity extends Activity {
  // 1.9.127：全局无焦点兜底，避免页面刷新后「无焦点死锁」
  if (focusKey
  && event.getAction() == KeyEvent.ACTION_DOWN
- && !(current != null && current.player)) {
+ && !(current != null && (current.player || expandedOverDetail))) {
  View cur = getCurrentFocus();
  if (cur == null || !cur.isShown()) {
  View first = findFirstFocusable(root);
