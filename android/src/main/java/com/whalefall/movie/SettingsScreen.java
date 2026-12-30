@@ -535,6 +535,9 @@ final class SettingsScreen {
  "播放器："
  + ("system".equals(next) ? "系统播放器" : "Media3")
  + "（下次起播/壁纸生效）");
+ // 1.9.568：立即重建视频壁纸，不必重启 App 才切换引擎。
+ a.releaseWallpaper();
+ if (a.root != null) a.applyWallpaper(a.root);
  a.refresh();
  });
  // 1.9.175：删除 SDK<26 强制软解；自动=硬解优先（无硬解才软解）
