@@ -323,7 +323,7 @@ final class TvDetailLayout {
  remembered != null ? remembered.episode : null
  };
  rebuildEpisodes[0] =
- () ->
+ () -> {
  renderEpisodes(
  a,
  s,
@@ -332,6 +332,8 @@ final class TvDetailLayout {
  page[0],
  episodesWrap,
  rememberedEpisode[0]);
+ wireDetailFocusChain(a);
+ };
 
  // 左栏线路 + 右栏选集
  bindLineList(
@@ -514,8 +516,12 @@ final class TvDetailLayout {
  fill.setStroke(Math.max(1, a.dp(1.2f)), Skin.accentSoft());
  bigPlay.setBackground(fill);
  bigPlay.setElevation(a.dp(8));
- bigPlay.setFocusable(true);
- bigPlay.setClickable(true);
+ // 1.9.524：播放浮层只做视觉，不参与焦点（hero 卡片本身是唯一焦点目标）
+ bigPlay.setFocusable(false);
+ bigPlay.setFocusableInTouchMode(false);
+ bigPlay.setClickable(false);
+ bigPlay.setImportantForAccessibility(
+ android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
  bigPlay.setOnClickListener(
  v -> {
  View play = a.root.findViewWithTag("detail-play");
@@ -677,6 +683,7 @@ final class TvDetailLayout {
  page - 1,
  wrap,
  highlightEpisode);
+ wireDetailFocusChain(a);
  View first = wrap.findViewWithTag("episodes-previous");
  if (first != null) first.requestFocus();
  }),
@@ -697,6 +704,7 @@ final class TvDetailLayout {
  page + 1,
  wrap,
  highlightEpisode);
+ wireDetailFocusChain(a);
  View first = wrap.findViewWithTag("episodes-next");
  if (first != null) first.requestFocus();
  }),
@@ -988,257 +996,255 @@ final class TvDetailLayout {
 
  /** 1.9.62：详情页完整显式 nextFocus 链（播放/收藏/返回/线路/选集/简介/复制/全部剧集）。 */
  static void wireDetailFocusChain(MainActivity a) {
- // 1.9.395：右侧操作区向下焦点链（实测卡在「加入收藏」下不去）
- try {
- View fav = a.root.findViewWithTag("detail-act-favorite");
- View order = a.root.findViewWithTag("detail-act-order");
- View copy = a.root.findViewWithTag("detail-act-copy");
- View all = a.root.findViewWithTag("episodes-all");
- View firstEp = all;
- for (int i = 0; firstEp == null && i < 40; i++) {
- firstEp = a.root.findViewWithTag("episode:\u7ebf\u8def1:" + (i + 1));
- }
- View[] views = new View[] {fav, order, copy, firstEp};
- for (View v : views) if (v != null && v.getId() == View.NO_ID) v.setId(View.generateViewId());
- if (fav != null && (order != null || copy != null))
- fav.setNextFocusDownId(order != null ? order.getId() : copy.getId());
- if (order != null && copy != null) order.setNextFocusDownId(copy.getId());
- if (copy != null && firstEp != null) copy.setNextFocusDownId(firstEp.getId());
- if (firstEp != null && copy != null) firstEp.setNextFocusUpId(copy.getId());
- AppLog.i("TvNav", "focus wire actions-down favorite->order->copy->episodes");
- } catch (Throwable ignored) {
- }
-
  if (a == null || a.root == null) return;
+ try {
  View back = a.root.findViewWithTag("detail-back");
  View fav = a.root.findViewWithTag("detail-favorite");
  View play = a.root.findViewWithTag("detail-play");
- if (play == null) play = a.root.findViewWithTag("detail-play-big");
  View heroFocus = a.root.findViewWithTag("detail-hero");
- java.util.List<View> lines = collectByPrefix(a.root, "detail-line:", 64);
- java.util.List<View> episodes = collectByPrefix(a.root, "episode:", 512);
- View synopsis = a.root.findViewWithTag("synopsis-toggle");
- View copy = a.root.findViewWithTag("detail-act-copy");
- View allEpisodes = a.root.findViewWithTag("episodes-all");
- java.util.List<View> chain = new java.util.ArrayList<>();
- for (View v : new View[] {heroFocus, back, fav, play, synopsis, copy, allEpisodes})
- if (v != null) chain.add(v);
- chain.addAll(lines);
- chain.addAll(episodes);
- for (View v : chain) if (v.getId() == View.NO_ID) v.setId(View.generateViewId());
-
- if (play != null) {
- if (fav != null) play.setNextFocusUpId(fav.getId());
- if (!lines.isEmpty()) {
- play.setNextFocusDownId(lines.get(0).getId());
- play.setNextFocusLeftId(lines.get(0).getId());
- }
- if (fav != null) play.setNextFocusRightId(fav.getId());
- }
- // 1.9.118：hero 视频/海报区 DOWN→播放按钮，RIGHT→收藏；播放/返回 UP→hero
- if (heroFocus != null) {
- if (play != null) {
- heroFocus.setNextFocusDownId(play.getId());
- play.setNextFocusUpId(heroFocus.getId());
- }
- if (fav != null) heroFocus.setNextFocusRightId(fav.getId());
- if (back != null) heroFocus.setNextFocusUpId(back.getId());
- if (back != null) back.setNextFocusDownId(heroFocus.getId());
- if (!lines.isEmpty()) lines.get(0).setNextFocusUpId(heroFocus.getId());
- }
- if (fav != null) {
- if (back != null) fav.setNextFocusLeftId(back.getId());
- if (play != null) fav.setNextFocusDownId(play.getId());
- View right = synopsis != null ? synopsis : copy;
- if (right != null) fav.setNextFocusRightId(right.getId());
- }
- if (back != null) {
- if (fav != null) back.setNextFocusRightId(fav.getId());
- // 1.9.380：返回键 ↓ 直达详情主操作区（排序/收藏/复制），找不到再回播放按钮
  View order = a.root.findViewWithTag("detail-act-order");
- View mainActions = order != null ? order : a.root.findViewWithTag("detail-act-copy");
- if (mainActions != null) {
- if (mainActions.getId() == View.NO_ID) mainActions.setId(View.generateViewId());
- back.setNextFocusDownId(mainActions.getId());
- mainActions.setNextFocusUpId(back.getId());
- AppLog.i(
- "TvNav",
- "focus wire back="
- + back.getId()
- + " down="
- + mainActions.getId()
- + " tag="
- + mainActions.getTag());
- } else if (play != null) {
- back.setNextFocusDownId(play.getId());
- }
- }
- // 1.9.380：简介 chip ↓ → 展开完整简介 → 操作区（不指向已删除视图）
+ View favAct = a.root.findViewWithTag("detail-act-favorite");
+ View copy = a.root.findViewWithTag("detail-act-copy");
+ View synopsis = a.root.findViewWithTag("synopsis-toggle");
  View introChip = a.root.findViewWithTag("detail-intro-chip");
- if (introChip != null) {
- if (introChip.getId() == View.NO_ID) introChip.setId(View.generateViewId());
- if (synopsis != null) {
- introChip.setNextFocusDownId(synopsis.getId());
- synopsis.setNextFocusUpId(introChip.getId());
- } else if (play != null) {
- introChip.setNextFocusDownId(play.getId());
- }
- View actOrder = a.root.findViewWithTag("detail-act-order");
- if (actOrder != null && synopsis != null) {
- if (actOrder.getId() == View.NO_ID) actOrder.setId(View.generateViewId());
- synopsis.setNextFocusDownId(actOrder.getId());
- }
- }
- for (int i = 0; i < lines.size(); i++) {
- View line = lines.get(i);
- if (play != null) line.setNextFocusUpId(play.getId());
- if (i + 1 < lines.size()) line.setNextFocusDownId(lines.get(i + 1).getId());
- else if (!episodes.isEmpty()) line.setNextFocusDownId(episodes.get(0).getId());
- if (!episodes.isEmpty()) line.setNextFocusRightId(episodes.get(0).getId());
- if (i == 0 && back != null) line.setNextFocusUpId(play == null ? back.getId() : play.getId());
- }
- if (!lines.isEmpty() && !episodes.isEmpty()) {
- View copyForUp = a.root.findViewWithTag("detail-act-copy");
- episodes.get(0).setNextFocusUpId(
- copyForUp != null ? copyForUp.getId() : lines.get(lines.size() - 1).getId());
- }
- for (int i = 0; i < episodes.size(); i++) {
- View ep = episodes.get(i);
- if (i - 1 >= 0) ep.setNextFocusLeftId(episodes.get(i - 1).getId());
- if (i + 1 < episodes.size()) ep.setNextFocusRightId(episodes.get(i + 1).getId());
- // 2 列选集：上下按行移动
- if (i - 2 >= 0) ep.setNextFocusUpId(episodes.get(i - 2).getId());
- if (i + 2 < episodes.size()) ep.setNextFocusDownId(episodes.get(i + 2).getId());
- else if (allEpisodes != null) ep.setNextFocusDownId(allEpisodes.getId());
- }
- if (synopsis != null) {
- if (copy != null) synopsis.setNextFocusDownId(copy.getId());
- else if (play != null) synopsis.setNextFocusDownId(play.getId());
- if (fav != null) synopsis.setNextFocusLeftId(fav.getId());
- }
- if (copy != null) {
- // 1.9.400：复制 ↓ 必须直接进选集第一格（之前指向「全部剧集」按钮，导致纵向进不去网格）
- View firstEpCell = episodes.isEmpty() ? null : episodes.get(0);
- View downTarget = firstEpCell != null ? firstEpCell : allEpisodes;
- if (downTarget != null) {
- if (downTarget.getId() == View.NO_ID) downTarget.setId(View.generateViewId());
- copy.setNextFocusDownId(downTarget.getId());
- downTarget.setNextFocusUpId(copy.getId());
- }
- if (synopsis != null) copy.setNextFocusUpId(synopsis.getId());
- AppLog.i("TvNav", "focus wire copy-down=" + (downTarget == null ? "null" : downTarget.getTag()));
- }
- if (allEpisodes != null) {
- if (copy != null) allEpisodes.setNextFocusUpId(copy.getId());
- else if (synopsis != null) allEpisodes.setNextFocusUpId(synopsis.getId());
- }
- // 1.9.96：小窗显示时把 mini 控制区纳入详情焦点链，保证上下左右都不卡死
+ View allEpisodes = a.root.findViewWithTag("episodes-all");
+ View nextPage = a.root.findViewWithTag("episodes-next");
+ View miniVideo = a.root.findViewWithTag("mini-video");
  View miniPlay = a.root.findViewWithTag("mini-play");
  View miniExpand = a.root.findViewWithTag("mini-expand");
  View miniStop = a.root.findViewWithTag("mini-stop");
- View miniVideo = a.root.findViewWithTag("mini-video");
- if (miniVideo != null) {
- if (miniVideo.getId() == View.NO_ID) miniVideo.setId(View.generateViewId());
- if (fav != null) miniVideo.setNextFocusRightId(fav.getId());
- if (play != null) miniVideo.setNextFocusDownId(play.getId());
- if (back != null) miniVideo.setNextFocusUpId(back.getId());
- if (back != null) back.setNextFocusDownId(miniVideo.getId());
- if (fav != null) fav.setNextFocusLeftId(miniVideo.getId());
- // 1.9.115：详情各分区都能重新进入小窗
+ java.util.List<View> lines = collectByPrefix(a.root, "detail-line:", 64);
+ java.util.List<View> episodes = collectByPrefix(a.root, "episode:", 512);
+
+ // 补齐 id（所有焦点目标必须有稳定 id）
+ java.util.List<View> all = new java.util.ArrayList<>();
+ for (View v :
+ new View[] {
+ back, fav, play, heroFocus, order, favAct, copy, synopsis, introChip,
+ allEpisodes, nextPage, miniVideo, miniPlay, miniExpand, miniStop
+ })
+ if (v != null) all.add(v);
+ all.addAll(lines);
+ all.addAll(episodes);
+ for (View v : all) if (v.getId() == View.NO_ID) v.setId(View.generateViewId());
+
+ View leftVideo =
+ miniVideo != null && miniVideo.isShown() ? miniVideo : heroFocus;
+ int leftVideoId = leftVideo == null ? View.NO_ID : leftVideo.getId();
+ View rightFirst = null;
+ for (View v : new View[] {introChip, synopsis, order, favAct, copy, play}) {
+ if (v != null && v.isShown() && v.isFocusable()) {
+ rightFirst = v;
+ break;
+ }
+ }
+ int rightFirstId = rightFirst == null ? View.NO_ID : rightFirst.getId();
+
+ // 顶部：返回 ←→ 收藏；↓ 进左侧视频（小视频/海报卡）
+ if (back != null) {
+ back.setNextFocusLeftId(back.getId());
+ back.setNextFocusRightId(fav != null ? fav.getId() : back.getId());
+ back.setNextFocusUpId(back.getId());
+ back.setNextFocusDownId(
+ leftVideoId != View.NO_ID ? leftVideoId : (rightFirstId != View.NO_ID ? rightFirstId : back.getId()));
+ }
+ if (fav != null) {
+ fav.setNextFocusLeftId(back != null ? back.getId() : fav.getId());
+ fav.setNextFocusRightId(fav.getId());
+ fav.setNextFocusUpId(fav.getId());
+ fav.setNextFocusDownId(
+ rightFirstId != View.NO_ID ? rightFirstId
+ : leftVideoId != View.NO_ID ? leftVideoId : fav.getId());
+ }
+
+ // 左侧视频（hero / mini 小窗）：↑ 返回，↓ 线路第一项（无则播放按钮），→ 右侧首项
+ if (leftVideo != null) {
+ leftVideo.setNextFocusLeftId(leftVideoId);
+ leftVideo.setNextFocusRightId(
+ rightFirstId != View.NO_ID ? rightFirstId : leftVideoId);
+ leftVideo.setNextFocusUpId(back != null ? back.getId() : leftVideoId);
+ leftVideo.setNextFocusDownId(
+ !lines.isEmpty() ? lines.get(0).getId()
+ : play != null ? play.getId() : leftVideoId);
+ }
+ if (heroFocus != null) {
+ heroFocus.setNextFocusLeftId(heroFocus.getId());
+ heroFocus.setNextFocusRightId(
+ rightFirstId != View.NO_ID ? rightFirstId : heroFocus.getId());
+ heroFocus.setNextFocusUpId(back != null ? back.getId() : heroFocus.getId());
+ heroFocus.setNextFocusDownId(
+ !lines.isEmpty() ? lines.get(0).getId()
+ : play != null ? play.getId() : heroFocus.getId());
+ }
+
+ // 左侧线路：↑ 回左侧视频区，↓ 下一线路/选集首格，→ 选集
+ for (int i = 0; i < lines.size(); i++) {
+ View line = lines.get(i);
+ int upId =
+ i > 0
+ ? lines.get(i - 1).getId()
+ : leftVideoId != View.NO_ID ? leftVideoId
+ : back != null ? back.getId() : line.getId();
+ line.setNextFocusUpId(upId);
+ int downId;
+ if (i + 1 < lines.size()) downId = lines.get(i + 1).getId();
+ else if (!episodes.isEmpty()) downId = episodes.get(0).getId();
+ else downId = line.getId();
+ line.setNextFocusDownId(downId);
+ line.setNextFocusLeftId(line.getId());
+ line.setNextFocusRightId(
+ !episodes.isEmpty() ? episodes.get(0).getId()
+ : play != null ? play.getId() : line.getId());
+ }
+
+ // 右栏控件纵向 + 左右互跳
+ if (introChip != null) {
+ introChip.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : introChip.getId());
+ introChip.setNextFocusRightId(introChip.getId());
+ introChip.setNextFocusUpId(fav != null ? fav.getId() : introChip.getId());
+ introChip.setNextFocusDownId(
+ synopsis != null ? synopsis.getId()
+ : order != null ? order.getId()
+ : play != null ? play.getId() : introChip.getId());
+ }
+ if (synopsis != null) {
+ synopsis.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : synopsis.getId());
+ synopsis.setNextFocusRightId(synopsis.getId());
+ synopsis.setNextFocusUpId(
+ introChip != null ? introChip.getId()
+ : fav != null ? fav.getId() : synopsis.getId());
+ synopsis.setNextFocusDownId(
+ order != null ? order.getId()
+ : copy != null ? copy.getId()
+ : play != null ? play.getId() : synopsis.getId());
+ }
+ if (order != null) {
+ order.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : order.getId());
+ order.setNextFocusRightId(favAct != null ? favAct.getId() : order.getId());
+ order.setNextFocusUpId(
+ synopsis != null ? synopsis.getId()
+ : introChip != null ? introChip.getId()
+ : fav != null ? fav.getId() : order.getId());
+ order.setNextFocusDownId(
+ copy != null ? copy.getId() : play != null ? play.getId() : order.getId());
+ }
+ if (favAct != null) {
+ favAct.setNextFocusLeftId(order != null ? order.getId() : favAct.getId());
+ favAct.setNextFocusRightId(favAct.getId());
+ favAct.setNextFocusUpId(
+ synopsis != null ? synopsis.getId()
+ : introChip != null ? introChip.getId()
+ : fav != null ? fav.getId() : favAct.getId());
+ favAct.setNextFocusDownId(
+ copy != null ? copy.getId() : play != null ? play.getId() : favAct.getId());
+ }
+ if (copy != null) {
+ copy.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : copy.getId());
+ copy.setNextFocusRightId(copy.getId());
+ copy.setNextFocusUpId(
+ order != null ? order.getId()
+ : synopsis != null ? synopsis.getId() : copy.getId());
+ int downId =
+ !episodes.isEmpty() ? episodes.get(0).getId()
+ : allEpisodes != null ? allEpisodes.getId()
+ : play != null ? play.getId() : copy.getId();
+ copy.setNextFocusDownId(downId);
+ }
  if (play != null) {
- play.setNextFocusLeftId(miniVideo.getId());
- play.setNextFocusUpId(miniVideo.getId());
+ play.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : play.getId());
+ play.setNextFocusRightId(play.getId());
+ play.setNextFocusUpId(
+ copy != null ? copy.getId()
+ : order != null ? order.getId()
+ : synopsis != null ? synopsis.getId()
+ : fav != null ? fav.getId() : play.getId());
+ play.setNextFocusDownId(
+ allEpisodes != null ? allEpisodes.getId()
+ : !episodes.isEmpty() ? episodes.get(0).getId()
+ : play.getId());
  }
- if (synopsis != null) synopsis.setNextFocusLeftId(miniVideo.getId());
- if (copy != null) copy.setNextFocusLeftId(miniVideo.getId());
- if (!lines.isEmpty()) lines.get(0).setNextFocusUpId(miniVideo.getId());
- if (!episodes.isEmpty()) episodes.get(0).setNextFocusUpId(miniVideo.getId());
- if (allEpisodes != null) allEpisodes.setNextFocusUpId(miniVideo.getId());
- AppLog.i("MiniFocus", "root focus=mini-video chain=true");
+
+ // 选集网格（2 列）：横按列，纵按行；第一行↑回右上、第一列←回左侧线路/视频
+ for (int i = 0; i < episodes.size(); i++) {
+ View ep = episodes.get(i);
+ boolean leftCol = (i % 2) == 0;
+ if (leftCol) {
+ ep.setNextFocusLeftId(
+ !lines.isEmpty() ? lines.get(0).getId()
+ : leftVideoId != View.NO_ID ? leftVideoId : ep.getId());
+ } else {
+ ep.setNextFocusLeftId(episodes.get(i - 1).getId());
  }
+ ep.setNextFocusRightId(
+ !leftCol && i + 1 < episodes.size() ? episodes.get(i + 1).getId() : ep.getId());
+ if (i >= 2) {
+ ep.setNextFocusUpId(episodes.get(i - 2).getId());
+ } else {
+ ep.setNextFocusUpId(
+ copy != null ? copy.getId()
+ : play != null ? play.getId()
+ : allEpisodes != null ? allEpisodes.getId() : ep.getId());
+ }
+ if (i + 2 < episodes.size()) {
+ ep.setNextFocusDownId(episodes.get(i + 2).getId());
+ } else if (nextPage != null && nextPage.isShown()) {
+ ep.setNextFocusDownId(nextPage.getId());
+ } else {
+ ep.setNextFocusDownId(ep.getId());
+ }
+ }
+ if (allEpisodes != null) {
+ allEpisodes.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : allEpisodes.getId());
+ allEpisodes.setNextFocusRightId(allEpisodes.getId());
+ allEpisodes.setNextFocusUpId(
+ copy != null ? copy.getId()
+ : play != null ? play.getId() : allEpisodes.getId());
+ allEpisodes.setNextFocusDownId(
+ !episodes.isEmpty() ? episodes.get(0).getId() : allEpisodes.getId());
+ }
+ if (nextPage != null) {
+ nextPage.setNextFocusLeftId(leftVideoId != View.NO_ID ? leftVideoId : nextPage.getId());
+ nextPage.setNextFocusRightId(nextPage.getId());
+ nextPage.setNextFocusUpId(
+ !episodes.isEmpty() ? episodes.get(episodes.size() - 1).getId() : nextPage.getId());
+ nextPage.setNextFocusDownId(nextPage.getId());
+ }
+
+ // 小窗控件链：方向键可进出，不卡死
+ if (miniVideo != null) {
  if (miniPlay != null) {
- if (miniPlay.getId() == View.NO_ID) miniPlay.setId(View.generateViewId());
- if (miniExpand != null && miniExpand.getId() == View.NO_ID)
- miniExpand.setId(View.generateViewId());
- if (miniStop != null && miniStop.getId() == View.NO_ID)
- miniStop.setId(View.generateViewId());
- if (back != null) miniPlay.setNextFocusUpId(back.getId());
- if (play != null) miniPlay.setNextFocusDownId(play.getId());
- if (miniExpand != null) miniPlay.setNextFocusRightId(miniExpand.getId());
+ miniPlay.setNextFocusLeftId(miniPlay.getId());
+ miniPlay.setNextFocusRightId(miniExpand != null ? miniExpand.getId() : miniPlay.getId());
+ miniPlay.setNextFocusUpId(back != null ? back.getId() : miniPlay.getId());
+ miniPlay.setNextFocusDownId(play != null ? play.getId() : miniPlay.getId());
+ }
  if (miniExpand != null) {
- miniExpand.setNextFocusLeftId(miniPlay.getId());
- if (miniStop != null) miniExpand.setNextFocusRightId(miniStop.getId());
- if (back != null) miniExpand.setNextFocusUpId(back.getId());
- if (play != null) miniExpand.setNextFocusDownId(play.getId());
+ miniExpand.setNextFocusLeftId(miniPlay != null ? miniPlay.getId() : miniExpand.getId());
+ miniExpand.setNextFocusRightId(miniStop != null ? miniStop.getId() : miniExpand.getId());
+ miniExpand.setNextFocusUpId(back != null ? back.getId() : miniExpand.getId());
+ miniExpand.setNextFocusDownId(play != null ? play.getId() : miniExpand.getId());
  }
  if (miniStop != null) {
  miniStop.setNextFocusLeftId(
- miniExpand != null ? miniExpand.getId() : miniPlay.getId());
- if (back != null) miniStop.setNextFocusUpId(back.getId());
- if (play != null) miniStop.setNextFocusDownId(play.getId());
+ miniExpand != null ? miniExpand.getId()
+ : miniPlay != null ? miniPlay.getId() : miniStop.getId());
+ miniStop.setNextFocusRightId(miniStop.getId());
+ miniStop.setNextFocusUpId(back != null ? back.getId() : miniStop.getId());
+ miniStop.setNextFocusDownId(play != null ? play.getId() : miniStop.getId());
  }
- if (play != null) play.setNextFocusUpId(miniPlay.getId());
+ if (miniPlay != null) miniVideo.setNextFocusLeftId(miniPlay.getId());
  }
- AppLog.i("DetailFocus", "chain mini=" + (miniPlay != null) + " episodes=" + episodes.size());
  AppLog.i(
  "TvFocus",
- "chain play="
- + (play != null)
- + " lines="
- + lines.size()
- + " episodes="
- + episodes.size()
- + " fav="
- + (fav != null)
- + " back="
- + (back != null));
- // 1.9.99：线路/选集/全部剧集统一补焦点环，并在获得焦点时滚动到可见
- java.util.List<View> rowItems = new java.util.ArrayList<>();
- rowItems.addAll(lines);
- rowItems.addAll(episodes);
- if (allEpisodes != null) rowItems.add(allEpisodes);
- for (final View item : rowItems) {
- TvNav.focusRing(a, item, 12);
- final View.OnFocusChangeListener base = item.getOnFocusChangeListener();
- item.setOnFocusChangeListener(
- (vv, focused) -> {
- if (base != null) base.onFocusChange(vv, focused);
- if (focused && a.root != null)
- vv.requestRectangleOnScreen(
- new android.graphics.Rect(
- 0, -a.dp(24), vv.getWidth(), vv.getHeight() + a.dp(48)),
- true);
- });
- }
- for (final View v : chain) {
- v.setOnKeyListener(
- (view, keyCode, event) -> {
- if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
- int direction = View.FOCUS_DOWN;
- if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
- direction = View.FOCUS_UP;
- else if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT)
- direction = View.FOCUS_LEFT;
- else if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
- direction = View.FOCUS_RIGHT;
- else if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
- View next = view.focusSearch(direction);
- AppLog.i(
- "DetailFocus",
- "from="
- + String.valueOf(view.getTag())
- + " dir="
- + (direction == View.FOCUS_UP
- ? "up"
- : direction == View.FOCUS_DOWN
- ? "down"
- : direction == View.FOCUS_LEFT ? "left" : "right")
- + " to="
- + (next == null || next == view
- ? "none"
- : String.valueOf(next.getTag())));
- return false;
- });
+ "chain play=" + (play != null)
+ + " lines=" + lines.size()
+ + " episodes=" + episodes.size()
+ + " fav=" + (fav != null)
+ + " back=" + (back != null)
+ + " hero=" + (heroFocus != null)
+ + " mini=" + (miniVideo != null));
+ } catch (Throwable error) {
+ AppLog.i("TvFocus", "wire error=" + error.getClass().getSimpleName());
  }
  }
 

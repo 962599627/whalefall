@@ -2301,7 +2301,20 @@ final class PlaybackController {
 
  static void beginSeek(MainActivity a, int direction) {
  if (a.player == null || !a.prepared || a.player.getDuration() <= 0) return;
- int position = a.seekGesture.active ? a.seekGesture.target : a.player.getCurrentPosition();
+ long now = android.os.SystemClock.uptimeMillis();
+ int position;
+ if (a.seekGesture.active) {
+ position = a.seekGesture.target;
+ } else if (a.pendingSeek >= 0) {
+ position = a.pendingSeek;
+ } else if (a.playbackControls != null
+ && a.playbackControls.lastSeekTargetMs >= 0
+ && now - a.playbackControls.lastSeekTimeMs < 1500) {
+ // 1.9.524：快速连按的时间窗口内以上次目标为基准，避免丢步/回跳
+ position = a.playbackControls.lastSeekTargetMs;
+ } else {
+ position = a.player.getCurrentPosition();
+ }
  if (!a.seekGesture.active) a.seekStatus = a.playStatus.getText().toString();
  a.seekGesture.begin(
  direction, position, a.player.getDuration(), SystemClock.uptimeMillis());
@@ -2355,6 +2368,10 @@ final class PlaybackController {
  if (a.seekTask != null) a.ui.removeCallbacks(a.seekTask);
  try {
  a.lastSeekAt = now;
+ if (a.playbackControls != null) {
+ a.playbackControls.lastSeekTimeMs = now;
+ a.playbackControls.lastSeekTargetMs = target;
+ }
  try {
  AppLog.i(
  "Player",
@@ -3000,17 +3017,16 @@ final class PlaybackController {
  AppLog.i(
  "Player",
  "lastAction=seek repeat=" + event.getRepeatCount() + " key=" + (direction > 0 ? "right" : "left"));
- if (down && event.getRepeatCount() > 0 && !a.scrubMode && a.playbackControls != null) {
- // 1.9.128：长按 LEFT/RIGHT → 唤出控制条 + 聚焦进度条 + 进入拖动
- enterScrub(a, direction > 0 ? "long-right" : "long-left");
- scrubSeek(a, direction);
- return true;
- }
  if (down) {
- if (event.getRepeatCount() > 0 && a.seekGesture.active) {
- // 1.9.61：按住方向键连续拖动，系统重复键只加速不抖动（seek 由松手后节流提交）
+ if (event.getRepeatCount() > 0) {
+ // 1.9.524：长按左右=持续加速快进/快退，不再进入需 OK/BACK 退出的 scrubMode
+ if (!a.seekGesture.active || a.seekGesture.direction != direction) {
+ beginSeek(a, direction);
+ } else {
  a.seekGesture.advance(android.os.SystemClock.uptimeMillis());
  previewSeek(a);
+ }
+ seekCommit(a, a.seekGesture.target, false);
  AppLog.i(
  "TvKey",
  "page=player focus="
@@ -3019,10 +3035,12 @@ final class PlaybackController {
  + a.seekGesture.stepMs);
  return true;
  }
- if (!a.seekGesture.active && event.getRepeatCount() == 0
- || a.seekGesture.active
- && a.seekGesture.direction != direction
- && event.getRepeatCount() == 0) beginSeek(a, direction);
+ if (!a.seekGesture.active
+ || a.seekGesture.direction != direction) {
+ beginSeek(a, direction);
+ // 短按立即推进并在松手时确认，反馈更跟手
+ seekCommit(a, a.seekGesture.target, false);
+ }
  } else if (event.getAction() == KeyEvent.ACTION_UP
  && a.seekGesture.active
  && a.seekGesture.direction == direction) finishSeek(a, !event.isCanceled());

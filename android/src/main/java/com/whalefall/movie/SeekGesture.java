@@ -5,13 +5,13 @@ package com.whalefall.movie;
  * controls.
  */
 final class SeekGesture {
- static final int TAP_MS = 10000, HOLD_DELAY_MS = 500;
- static final int STEP_START_MS = 1000, STEP_MAX_MS = 30000, STEP_INTERVAL_MS = 500;
+ static final int TAP_MS = 10000, HOLD_DELAY_MS = 400;
+ static final int STEP_START_MS = 2000, STEP_MAX_MS = 30000, STEP_INTERVAL_MS = 400;
  static final int MODE_NONE = 0, MODE_SEEK = 1, MODE_BRIGHTNESS = 2, MODE_VOLUME = 3;
  boolean active;
  int direction, target, duration, initialTarget;
  long started, updated;
- /** 1.9.61：长按加速步长（1s→2s→4s→8s…上限 30s）。 */
+ /** 1.9.524：长按加速步长（2s→4s→8s→16s→30s，每 400ms 一档）。 */
  int stepMs = STEP_START_MS;
  long nextStepAt;
 
