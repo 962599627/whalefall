@@ -1475,7 +1475,7 @@ final class TvLive {
 
  TextView meta =
  a.text(
- (page.query.isEmpty() ? page.group : chosen.group)
+ groupLabel(page.query.isEmpty() ? page.group : chosen.group)
  + (page.query.isEmpty() ? "" : " · 搜索结果"),
  11.5f,
  0xffffb3c8);
@@ -1483,9 +1483,13 @@ final class TvLive {
  metaLp.topMargin = a.dp(5);
  panel.addView(meta, metaLp);
 
+ boolean iptvSource =
+ GROUP_IPTV.equals(page.query.isEmpty() ? page.group : chosen.group);
  TextView desc =
  a.text(
- "官方网页直播 · 首次加载稍慢\n数字键换台，上下滑调亮度 / 音量",
+ iptvSource
+ ? "IPTV 原生 · 直接硬解播放\n数字键换台，上下滑调亮度 / 音量"
+ : "WebView 官方网页 · 首次加载稍慢\n数字键换台，上下滑调亮度 / 音量",
  11.5f,
  0xff9aa9c0);
  desc.setLineSpacing(a.dp(4), 1f);
