@@ -23,6 +23,8 @@ final class NativeLiveScreen {
  private static android.view.Surface currentSurface;
  private static java.util.Map<String, String> requestHeaders =
  java.util.Collections.emptyMap();
+ /** 1.9.549：CCTV 公开原生源 URL 无 .m3u8 后缀，强制按 HLS 解析。 */
+ private static boolean forceHls;
 
  static void show(final MainActivity a, final String name, final String url) {
  show(a, name, java.util.Collections.singletonList(url), null);
@@ -45,6 +47,15 @@ final class NativeLiveScreen {
  final String name,
  final java.util.List<String> urls,
  final java.util.Map<String, String> headers) {
+ show(a, name, urls, headers, false);
+ }
+
+ static void show(
+ final MainActivity a,
+ final String name,
+ final java.util.List<String> urls,
+ final java.util.Map<String, String> headers,
+ final boolean hintHls) {
  close(a);
  final java.util.Map<String, String> showHeaders =
  headers == null
@@ -59,6 +70,7 @@ final class NativeLiveScreen {
  requestHeaders = showHeaders;
  fallbackUrls = showUrls;
  fallbackIndex = 0;
+ forceHls = hintHls;
  a.body.setTag("native-live");
  FrameLayout root = a.root;
  root.setBackgroundColor(Color.BLACK);
@@ -126,6 +138,13 @@ final class NativeLiveScreen {
  try {
  MoviePlayer candidate = new MoviePlayer(a);
  candidate.configureDefaultAudio();
+ if (forceHls) {
+ try {
+ candidate.setOptions(
+ new org.json.JSONObject().put("mimeType", "hls").put("live", true));
+ } catch (Throwable ignored) {
+ }
+ }
  candidate.setDataSource(a, Uri.parse(url), requestHeaders);
  candidate.setSurface(surface);
  candidate.setOnPreparedListener(
@@ -188,6 +207,7 @@ final class NativeLiveScreen {
  fallbackUrls = null;
  fallbackIndex = 0;
  requestHeaders = java.util.Collections.emptyMap();
+ forceHls = false;
  currentSurface = null;
  }
 

@@ -2047,7 +2047,7 @@ final class TvLive {
  headers.put("User-Agent", "AptvPlayer-UA");
  a.open(
  new MainActivity.Screen(
- () -> NativeLiveScreen.show(a, channel.name, playlist, headers)),
+ () -> NativeLiveScreen.show(a, channel.name, playlist, headers, true)),
  true);
  if (onClosed != null) onClosed.run();
  return;
