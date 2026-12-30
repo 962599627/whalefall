@@ -2031,6 +2031,26 @@ final class TvLive {
  if (onClosed != null) onClosed.run();
  return;
  }
+ // 1.9.545：TV 端央视频道改用非 DRM 的公开 HLS 源走原生硬解，避免官网 MSE(hls.js)
+ // 在电视 WebView 主线程占 90% CPU 导致掉帧。CCTV-16/4K/8K 仍回落到下面的 WebView 分支。
+ if (a.isTvDevice()
+ && (GROUP_CCTV.equals(group)
+ || (channel != null && GROUP_CCTV.equals(channel.group)))) {
+ java.util.List<String> nativeUrls = CctvNativeSources.urls(channel.name);
+ if (!nativeUrls.isEmpty()) {
+ AppLog.i(
+ "TvLive",
+ "cctv native channel=" + channel.name + " fallbacks=" + nativeUrls.size());
+ final java.util.List<String> playlist = nativeUrls;
+ a.open(
+ new MainActivity.Screen(
+ () -> NativeLiveScreen.show(a, channel.name, playlist)),
+ true);
+ if (onClosed != null) onClosed.run();
+ return;
+ }
+ }
+
  // 1.9.87：网页直播分组在旧 TV 上优先原生 HLS；无原生流则明确提示，不打开假页面
  if (GROUP_WEB.equals(group)) {
  if (webLiveRestricted(a)) {
