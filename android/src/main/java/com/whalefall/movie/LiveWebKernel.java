@@ -101,6 +101,9 @@ final class LiveWebKernel {
     int h = path.indexOf('#');
     if (h >= 0) path = path.substring(0, h);
     if (path.contains("p.data.cctv.com/play.")) return false;
+    // 1.9.541：央视官网的 cdrmld... 是 CDRM/DRM 加密流，ExoPlayer 无商业 DRM 解密
+    // 会出绿色花屏但音频正常；这类流交回 WebView 官方播放器播放，不切原生。
+    if (path.contains("cdrmld")) return false;
     // 直播只认 HLS/FLV/MPD；mp4 常是网页广告/预览片段
     return path.contains(".m3u8") || path.contains(".flv") || path.contains(".mpd");
   }
