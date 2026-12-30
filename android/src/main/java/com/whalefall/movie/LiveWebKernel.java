@@ -94,8 +94,15 @@ final class LiveWebKernel {
     if (url == null) return false;
     String low = url.toLowerCase(java.util.Locale.ROOT);
     if (low.startsWith("blob:") || low.startsWith("data:")) return false;
-    // 1.9.537：直播只认 HLS/FLV/MPD；mp4 常是网页广告/预览片段，误切会导致 3002 解析失败
-    return low.contains(".m3u8") || low.contains(".flv") || low.contains(".mpd");
+    // 1.9.538：只看 URL 路径（去掉 ?query），避免把 CCTV 埋点 p.data.cctv.com 的
+    // streamUrl=...m3u8 统计请求误判成直播流（ExoPlayer 解析到 JSON 报 3002）。
+    int q = low.indexOf('?');
+    String path = q >= 0 ? low.substring(0, q) : low;
+    int h = path.indexOf('#');
+    if (h >= 0) path = path.substring(0, h);
+    if (path.contains("p.data.cctv.com/play.")) return false;
+    // 直播只认 HLS/FLV/MPD；mp4 常是网页广告/预览片段
+    return path.contains(".m3u8") || path.contains(".flv") || path.contains(".mpd");
   }
 
   /** 1.9.532：注入 JS 探针，捕获网页播放器设置的媒体地址，交原生 ExoPlayer。 */
