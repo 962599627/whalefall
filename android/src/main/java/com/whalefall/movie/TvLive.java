@@ -2042,9 +2042,12 @@ final class TvLive {
  "TvLive",
  "cctv native channel=" + channel.name + " fallbacks=" + nativeUrls.size());
  final java.util.List<String> playlist = nativeUrls;
+ final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+ // 1.9.546：feijiang 列表的主源要求 User-Agent: AptvPlayer-UA，否则 404（ExoPlayer 报 2004）
+ headers.put("User-Agent", "AptvPlayer-UA");
  a.open(
  new MainActivity.Screen(
- () -> NativeLiveScreen.show(a, channel.name, playlist)),
+ () -> NativeLiveScreen.show(a, channel.name, playlist, headers)),
  true);
  if (onClosed != null) onClosed.run();
  return;
