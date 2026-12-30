@@ -214,7 +214,7 @@ final class AiBridge {
               android.content.pm.PackageInfo pi =
                   a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
               out.put("versionName", pi.versionName);
-              out.put("versionCode", pi.getVersionCode());
+              out.put("versionCode", pi.versionCode);
             } catch (Throwable ignored) {
             }
             out.put("page", a.pageTagForLog());
