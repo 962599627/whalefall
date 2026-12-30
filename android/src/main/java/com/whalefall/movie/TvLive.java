@@ -2452,18 +2452,30 @@ final class TvLive {
  if (url == null || !LiveWebKernel.isMediaUrl(url)) return;
  handedOffToNative = true;
  final String mediaUrl = url;
- final String referer =
- v != null && v.getUrl() != null && !v.getUrl().isEmpty() ? v.getUrl() : url;
- final String cookie = android.webkit.CookieManager.getInstance().getCookie(mediaUrl);
+ final String name = playingName;
+ AppLog.i("TvLive", "player media handoff url=" + mediaUrl + " channel=" + name);
+ // 1.9.536：shouldInterceptRequest 在后台线程调用，WebView.getUrl()/CookieManager 必须回主线程，
+ // 之前直接调用抛异常被 catch 吞掉，导致永远没切到原生播放。
+ a.ui.post(
+ () -> {
+ try {
+ String referer = mediaUrl;
+ try {
+ if (v != null) {
+ String u = v.getUrl();
+ if (u != null && !u.isEmpty()) referer = u;
+ }
+ } catch (Throwable ignored) {
+ }
+ String cookie = null;
+ try {
+ cookie = android.webkit.CookieManager.getInstance().getCookie(mediaUrl);
+ } catch (Throwable ignored) {
+ }
  final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
  headers.put("User-Agent", UA);
  headers.put("Referer", referer);
  if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
- final String name = playingName;
- AppLog.i("TvLive", "player media handoff url=" + mediaUrl + " channel=" + name);
- a.ui.post(
- () -> {
- try {
  close();
  a.open(
  new MainActivity.Screen(

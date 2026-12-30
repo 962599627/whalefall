@@ -149,26 +149,29 @@ final class LiveWebKernel {
     final Page page = new Page(view, false, sink);
     final java.util.concurrent.atomic.AtomicBoolean mediaHandled =
         new java.util.concurrent.atomic.AtomicBoolean(false);
+    final String[] pageUrlHolder = {""};
     view.setWebViewClient(
         new WebViewClient() {
           private void handleMedia(String url, String referer) {
             if (mediaSink == null || url == null || url.isEmpty()) return;
             if (!isMediaUrl(url)) return;
             if (!mediaHandled.compareAndSet(false, true)) return;
-            String cookie = "";
-            try {
-              cookie = CookieManager.getInstance().getCookie(url);
-            } catch (Throwable ignored) {
-            }
             final String mediaUrl = url;
-            final String ref = referer == null ? url : referer;
-            final String ck = cookie == null ? "" : cookie;
+            final String ref = referer == null || referer.isEmpty() ? url : referer;
             AppLog.i("WebLive", "media intercept url=" + mediaUrl);
+            // 1.9.536：CookieManager/媒体回调统一回主线程，避免后台线程访问 WebView/Chromium 抛异常
             a.ui.post(
                 () -> {
                   try {
-                    mediaSink.onMedia(mediaUrl, ref, ck);
-                  } catch (Throwable ignored) {
+                    String cookie = "";
+                    try {
+                      cookie = CookieManager.getInstance().getCookie(mediaUrl);
+                    } catch (Throwable ignored) {
+                    }
+                    mediaSink.onMedia(mediaUrl, ref, cookie == null ? "" : cookie);
+                  } catch (Throwable error) {
+                    mediaHandled.set(false);
+                    AppLog.i("WebLive", "handoff failed=" + error.getClass().getSimpleName());
                   }
                 });
           }
@@ -178,7 +181,7 @@ final class LiveWebKernel {
               WebView wv, android.webkit.WebResourceRequest request) {
             try {
               if (request != null && request.getUrl() != null) {
-                handleMedia(request.getUrl().toString(), wv.getUrl());
+                handleMedia(request.getUrl().toString(), pageUrlHolder[0]);
               }
             } catch (Throwable ignored) {
             }
@@ -198,6 +201,7 @@ final class LiveWebKernel {
 
           @Override
           public void onPageStarted(WebView wv, String url, android.graphics.Bitmap favicon) {
+            pageUrlHolder[0] = url == null ? "" : url;
             try {
               // 1.9.533：页面脚本执行前先装 hook，避免播放器先缓存原始 XHR/fetch/Hls
               wv.evaluateJavascript(HOOK_JS, null);
@@ -207,6 +211,7 @@ final class LiveWebKernel {
 
           @Override
           public void onPageFinished(WebView wv, String url) {
+            pageUrlHolder[0] = url == null ? "" : url;
             page.markLoaded();
             try {
               wv.evaluateJavascript(HOOK_JS, null);
@@ -223,7 +228,7 @@ final class LiveWebKernel {
           @Override
           public void onLoadResource(WebView wv, String url) {
             try {
-              handleMedia(url, wv.getUrl());
+              handleMedia(url, pageUrlHolder[0]);
             } catch (Throwable ignored) {
             }
           }
@@ -253,12 +258,13 @@ final class LiveWebKernel {
                   } catch (Throwable ignored) {
                   }
                   final String mediaUrl = url;
+                  final String ref = pageUrlHolder[0].isEmpty() ? mediaUrl : pageUrlHolder[0];
                   final String ck = cookie == null ? "" : cookie;
                   AppLog.i("WebLive", "media js url=" + mediaUrl);
                   a.ui.post(
                       () -> {
                         try {
-                          mediaSink.onMedia(mediaUrl, mediaUrl, ck);
+                          mediaSink.onMedia(mediaUrl, ref, ck);
                         } catch (Throwable ignored) {
                         }
                       });
