@@ -4,7 +4,6 @@ import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
-import android.util.Range;
 import java.io.File;
 import java.util.Locale;
 
@@ -85,7 +84,7 @@ final class WallpaperTarget {
     int desiredFps = srcFps > 30.5f || srcFps <= 0f ? 60 : 30;
     if (android.os.Build.VERSION.SDK_INT < 26) desiredFps = Math.min(desiredFps, 30);
 
-    // 依次尝试设备档位、再逐档降级；只接受本机能 H.264 编码的尺寸/帧率。
+    // 依次尝试设备档位、再逐档降级；用实际输出尺寸校验 H.264 解码器性能。
     int[][] sizes;
     if ("4K".equals(res)) {
       sizes = new int[][] {{3840, 2160}, {2560, 1440}, {1920, 1080}};
@@ -95,20 +94,22 @@ final class WallpaperTarget {
       sizes = new int[][] {{1920, 1080}};
     }
     int[] fpsChoices = desiredFps >= 60 ? new int[] {60, 30, 24} : new int[] {30, 24};
-    String encoderName = "";
+    String decoderName = "";
     for (int[] size : sizes) {
       for (int fps : fpsChoices) {
-        EncoderChoice choice = findEncoder(size[0], size[1], fps);
-        if (choice == null) continue;
-        String label = size[0] >= 3840 ? "4K" : (size[0] >= 2560 ? "2K" : "1K");
-        int bitrate = bitrateFor(label, fps);
-        try {
-          if (choice.bitrateRange != null) bitrate = choice.bitrateRange.clamp(bitrate);
-        } catch (Throwable ignored) {
-        }
         boolean landscape = srcW <= 0 || srcH <= 0 || srcW >= srcH;
         int width = landscape ? size[0] : size[1];
         int height = landscape ? size[1] : size[0];
+        int probeW = width, probeH = height;
+        if (srcW > 0 && srcH > 0) {
+          float fit = Math.min(1f, Math.min(width / (float) srcW, height / (float) srcH));
+          probeW = even(Math.max(2, Math.round(srcW * fit)));
+          probeH = even(Math.max(2, Math.round(srcH * fit)));
+        }
+        DecoderChoice choice = findDecoder(probeW, probeH, fps);
+        if (choice == null) continue;
+        String label = size[0] >= 3840 ? "4K" : (size[0] >= 2560 ? "2K" : "1K");
+        int bitrate = bitrateFor(label, fps);
         WallpaperTarget target =
             new WallpaperTarget(label, width, height, fps, bitrate, choice.name);
         AppLog.i(
@@ -135,15 +136,15 @@ final class WallpaperTarget {
                 + srcH
                 + "@"
                 + Math.round(srcFps)
-                + " encoder="
+                + " decoder="
                 + choice.name);
         return target;
       }
     }
-    // 极端情况下没有可用 H.264 编码器，仍返回 1K/30 的安全档位供上层报错。
+    // 极端情况下没有查到 H.264 解码器诊断信息，仍返回 1K/30 安全档位。
     WallpaperTarget fallback =
-        new WallpaperTarget("1K", 1920, 1080, 30, 6_000_000, encoderName);
-    AppLog.i("Wallpaper", "target fallback label=1K no-encoder");
+        new WallpaperTarget("1K", 1920, 1080, 30, 6_000_000, decoderName);
+    AppLog.i("Wallpaper", "target fallback label=1K no-decoder");
     return fallback;
   }
 
@@ -167,15 +168,14 @@ final class WallpaperTarget {
     return Math.round(base * (fps >= 60 ? 1.25f : 1f));
   }
 
-  private static final class EncoderChoice {
+  private static final class DecoderChoice {
     String name;
-    Range<Integer> bitrateRange;
   }
 
-  private static EncoderChoice findEncoder(int w, int h, int fps) {
+  private static DecoderChoice findDecoder(int w, int h, int fps) {
     try {
       for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
-        if (!info.isEncoder()) continue;
+        if (info.isEncoder()) continue;
         for (String type : info.getSupportedTypes()) {
           if (!"video/avc".equalsIgnoreCase(type)) continue;
           try {
@@ -190,12 +190,8 @@ final class WallpaperTarget {
             } catch (Throwable ignored) {
             }
             if (!ok) continue;
-            EncoderChoice choice = new EncoderChoice();
+            DecoderChoice choice = new DecoderChoice();
             choice.name = info.getName();
-            try {
-              choice.bitrateRange = vc.getBitrateRange();
-            } catch (Throwable ignored) {
-            }
             return choice;
           } catch (Throwable ignored) {
           }
@@ -204,5 +200,9 @@ final class WallpaperTarget {
     } catch (Throwable ignored) {
     }
     return null;
+  }
+
+  private static int even(int v) {
+    return Math.max(2, v & ~1);
   }
 }
