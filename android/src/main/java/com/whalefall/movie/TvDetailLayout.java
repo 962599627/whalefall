@@ -594,6 +594,7 @@ final class TvDetailLayout {
  line.setPadding(a.dp(14), 0, a.dp(14), 0);
  // 1.9.347：线路列表向上可回到海报焦点（修复第一次聚焦海报后再也回不去）
  if (i == 0 && heroFocusId != 0) line.setNextFocusUpId(heroFocusId);
+ line.setSelected(selected);
  line.setBackground(MobileDetailScreen.chipBg(a, 12f, selected));
  line.setTextColor(a.cardInk());
  line.setOnFocusChangeListener(
@@ -755,6 +756,7 @@ final class TvDetailLayout {
  final boolean current =
  highlightEpisode != null && highlightEpisode.equals(episode.name);
  // 1.9.322：当前集=卡片底 + ACCENT_SOFT 描边（统一走 chipBg 工厂），不再整块粉
+ cell.setSelected(current);
  cell.setBackground(MobileDetailScreen.chipBg(a, 14f, current));
  cell.setTextColor(a.cardInk());
  cell.setOnFocusChangeListener(

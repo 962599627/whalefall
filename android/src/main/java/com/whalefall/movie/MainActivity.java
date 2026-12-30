@@ -2118,16 +2118,112 @@ public final class MainActivity extends Activity {
  return prefs.getString(Prefs.FONT_STYLE, "sans-serif");
  }
 
- /** 1.9.24：主题字体的 TextView，粗体设置自动保留自定义字体样式。 */
+ /** 1.9.24：主题字体的 TextView；1.9.561 起字色全量套字体色，选中/聚焦自动加粗。 */
  final class ThemedTextView extends TextView {
+ private int baseStyle = android.graphics.Typeface.NORMAL;
+ private boolean focusBold, updatingWeight;
+
  ThemedTextView(android.content.Context context) {
  super(context);
  }
 
  @Override
+ public void setTextColor(int color) {
+ super.setTextColor(userTextColor(color));
+ }
+
+ /** 颜色预览等需要展示原始颜色的地方使用，绕过字体色映射。 */
+ void setLiteralTextColor(int color) {
+ super.setTextColor(color);
+ }
+
+ void setFocusBold(boolean focused) {
+ if (focusBold == focused) return;
+ focusBold = focused;
+ refreshWeight();
+ }
+
+ private void refreshWeight() {
+ if (updatingWeight) return;
+ updatingWeight = true;
+ super.setTypeface(
+ typeface(), (isSelected() || focusBold) ? android.graphics.Typeface.BOLD : baseStyle);
+ updatingWeight = false;
+ }
+
+ @Override
+ public void setSelected(boolean selected) {
+ super.setSelected(selected);
+ refreshWeight();
+ }
+
+ @Override
  public void setTypeface(android.graphics.Typeface tf, int style) {
+ if (!updatingWeight) baseStyle = style;
  android.graphics.Typeface base = tf == null ? typeface() : tf;
- super.setTypeface(base, style);
+ int effective =
+ (isSelected() || focusBold) ? android.graphics.Typeface.BOLD : baseStyle;
+ super.setTypeface(base, effective);
+ }
+ }
+
+ /** 1.9.561：Button 走同一套字色/选中加粗规则。 */
+ final class ThemedButton extends Button {
+ private int baseStyle = android.graphics.Typeface.NORMAL;
+ private boolean focusBold, updatingWeight;
+
+ ThemedButton(android.content.Context context) {
+ super(context);
+ }
+
+ @Override
+ public void setTextColor(int color) {
+ super.setTextColor(userTextColor(color));
+ }
+
+ void setLiteralTextColor(int color) {
+ super.setTextColor(color);
+ }
+
+ void setFocusBold(boolean focused) {
+ if (focusBold == focused) return;
+ focusBold = focused;
+ refreshWeight();
+ }
+
+ private void refreshWeight() {
+ if (updatingWeight) return;
+ updatingWeight = true;
+ super.setTypeface(
+ typeface(), (isSelected() || focusBold) ? android.graphics.Typeface.BOLD : baseStyle);
+ updatingWeight = false;
+ }
+
+ @Override
+ public void setSelected(boolean selected) {
+ super.setSelected(selected);
+ refreshWeight();
+ }
+
+ @Override
+ public void setTypeface(android.graphics.Typeface tf, int style) {
+ if (!updatingWeight) baseStyle = style;
+ android.graphics.Typeface base = tf == null ? typeface() : tf;
+ int effective =
+ (isSelected() || focusBold) ? android.graphics.Typeface.BOLD : baseStyle;
+ super.setTypeface(base, effective);
+ }
+ }
+
+ /** 聚焦到某个控件时，让它内部所有主题文字加粗；失焦/取消选中后恢复。 */
+ void applyFocusTextWeight(View view, boolean focused) {
+ if (view == null) return;
+ if (view instanceof ThemedTextView) ((ThemedTextView) view).setFocusBold(focused);
+ else if (view instanceof ThemedButton) ((ThemedButton) view).setFocusBold(focused);
+ if (view instanceof ViewGroup) {
+ ViewGroup group = (ViewGroup) view;
+ for (int i = 0; i < group.getChildCount(); i++)
+ applyFocusTextWeight(group.getChildAt(i), focused);
  }
  }
 
@@ -2151,18 +2247,14 @@ public final class MainActivity extends Activity {
  if (color == WHITE) return 0xff000000 | rgb;
  if (color == MUTED) return 0xb8000000 | rgb; // 1.9.32：次要文字 72%
  if (color == UiTokens.TEXT_TERTIARY) return 0xa8000000 | rgb; // 弱文字 66%
- // 1.9.25：HSV 判定偏蓝灰/灰白文字（S<=0.42 且 V>=0.35）
  int alpha = (color >>> 24) & 0xff;
  float[] hsv = new float[3];
  android.graphics.Color.colorToHSV(color & 0x00ffffff, hsv);
- boolean grayText = hsv[1] <= 0.42f && hsv[2] >= 0.35f;
- if (grayText) {
- // 1.9.32：主 100% / 次要 72%（0xB8）/ 弱 66%（0xA8）
+ // 1.9.561：默认/自定义字体色作用于全部文字，不再只染灰白字；原先的粉色标题、
+ // 蓝色分区标题、青绿状态字也统一使用字体色。极深色只用于浅色高亮底，保留对比度。
+ if (hsv[2] < 0.35f) return color;
  int outAlpha = alpha >= 0xF0 ? 0xff : alpha >= 0x80 ? 0xb8 : 0xa8;
  return (outAlpha << 24) | rgb;
- }
- // 高饱和强调色（粉/红/绿/蓝）与成功/危险/警告状态色保持原样，不染绿
- return color;
  }
 
  TextView text(String s, float size, int color) {
@@ -2201,7 +2293,7 @@ public final class MainActivity extends Activity {
  }
 
  Button button(String label, String key, Runnable action) {
- Button b = new Button(this);
+ Button b = new ThemedButton(this);
  b.setText(label);
  b.setTextSize(15);
  b.setTextColor(userTextColor(WHITE));

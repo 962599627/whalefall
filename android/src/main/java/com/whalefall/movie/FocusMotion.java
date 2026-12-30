@@ -84,6 +84,7 @@ final class FocusMotion {
  float gain) {
  unclipAncestors(view);
  TvNav.markRing(view);
+ if (a != null) a.applyFocusTextWeight(view, focused);
  State state = state(view);
  int strokePx = Math.round(view.getResources().getDisplayMetrics().density * 2);
  if (!state.ready) {

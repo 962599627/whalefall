@@ -200,6 +200,7 @@ final class TvNav {
  + " hasFocus=false draw=skip");
  focused = false;
  }
+ if (a != null) a.applyFocusTextWeight(view, focused);
  Object stored = view.getTag(FG_KEY);
  final boolean canOverlay = android.os.Build.VERSION.SDK_INT >= 23;
  if (focused && !canOverlay) {

@@ -748,7 +748,7 @@ final class CardColorDialog {
 
             // 预览卡：底色=卡片色块 / 选择色=选中 chip / 文字色=文字样张
             ui.swatch.setBackground(shape(a, color, edgeInk(color), 1f, 12f));
-            ui.previewTitle.setTextColor(Skin.TEXT_PRIMARY_T);
+            literal(ui.previewTitle, Skin.TEXT_PRIMARY_T);
             if (ui.mode == BASE_MODE) {
                 ui.previewTitle.setText("卡片底色");
                 // 1.9.325：命中 8 套预设时显示「中文名 · 风格说明」
@@ -771,7 +771,7 @@ final class CardColorDialog {
             } else {
                 // 1.9.326：文字颜色预览 = 卡底色上的文字样张
                 ui.previewTitle.setText("卡片文字 · 蓝色鲸落");
-                ui.previewTitle.setTextColor(color);
+                literal(ui.previewTitle, color);
                 ui.previewSub.setText(
                         hexOf(ui.rgb)
                                 + " · 对比 "
@@ -780,7 +780,7 @@ final class CardColorDialog {
                                         "%.1f:1",
                                         contrast(color, Skin.cardSurface())));
                 ui.previewBadge.setText("Aa");
-                ui.previewBadge.setTextColor(color);
+                literal(ui.previewBadge, color);
                 ui.previewBadge.setBackground(
                         shape(
                                 a,
@@ -790,7 +790,7 @@ final class CardColorDialog {
                                 999f));
             }
             if (ui.mode != TEXT_MODE) {
-                ui.previewBadge.setTextColor(ink);
+                literal(ui.previewBadge, ink);
                 ui.previewBadge.setBackground(
                         shape(a, fill, withAlpha(ink, 0x4D), 1f, 999f));
             }
@@ -920,6 +920,15 @@ final class CardColorDialog {
         styleSegment(a, ui.baseTab, ui.mode == BASE_MODE, selectedFill, selectedInk);
         styleSegment(a, ui.accentTab, ui.mode == ACCENT_MODE, selectedFill, selectedInk);
         styleSegment(a, ui.textTab, ui.mode == TEXT_MODE, selectedFill, selectedInk);
+    }
+
+    /** 颜色预览用原始色，不能被全局字体色覆盖。 */
+    private static void literal(TextView view, int color) {
+        if (view instanceof MainActivity.ThemedTextView)
+            ((MainActivity.ThemedTextView) view).setLiteralTextColor(color);
+        else if (view instanceof MainActivity.ThemedButton)
+            ((MainActivity.ThemedButton) view).setLiteralTextColor(color);
+        else view.setTextColor(color);
     }
 
     /** 分段模式名（日志/按钮文案用）。 */

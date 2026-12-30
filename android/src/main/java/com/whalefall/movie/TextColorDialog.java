@@ -100,7 +100,7 @@ final class TextColorDialog {
  LinearLayout box = a.vertical();
 
  final TextView preview = a.text("鲸落 · 今晚看什么", 20, MainActivity.WHITE);
- preview.setTextColor(opaque(toRgb(rgb)));
+ literal(preview, opaque(toRgb(rgb)));
  preview.setGravity(Gravity.CENTER);
  preview.setPadding(a.dp(10), a.dp(14), a.dp(10), a.dp(14));
  preview.setBackground(a.bg(0x33000000, 12));
@@ -309,7 +309,7 @@ final class TextColorDialog {
  AppDialog dialog =
  new AppDialog.Builder(a)
  .setTitle("字体颜色")
- .setMessage("作用于应用内主要标题与正文；次要文字自动降透明度，强调色（樱花粉）、焦点描边与状态色保持不变。")
+ .setMessage("作用于应用内全部文字；默认荧光绿 #4CFF80，次要文字自动降透明度；选中/聚焦项自动加粗；浅色高亮底上的深色字保留以保证可读。")
  .setView(box)
  .setNegativeButton("取消", null)
  .setPositiveButton(
@@ -337,10 +337,16 @@ final class TextColorDialog {
  /** 只刷新显示（不动滑条位置，避免拖动时循环回调）。 */
  private static void paint(
  TextView preview, int[] rgb, TextView[] values, EditText[] hexField) {
- preview.setTextColor(opaque(toRgb(rgb)));
+ literal(preview, opaque(toRgb(rgb)));
  for (int i = 0; i < values.length; i++)
  if (values[i] != null) values[i].setText(String.valueOf(rgb[i]));
  if (hexField[0] != null) hexField[0].setText(hexOf(rgb));
+ }
+
+ private static void literal(TextView view, int color) {
+ if (view instanceof MainActivity.ThemedTextView)
+ ((MainActivity.ThemedTextView) view).setLiteralTextColor(color);
+ else view.setTextColor(color);
  }
 
  static String contrastText(int rgb) {

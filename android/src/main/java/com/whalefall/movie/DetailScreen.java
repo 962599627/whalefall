@@ -93,6 +93,7 @@ final class DetailScreen {
  }
 
  static void styleGlassButton(MainActivity a, Button b, boolean focused, boolean activeAccent) {
+ if (a != null) a.applyFocusTextWeight(b, focused);
  FocusMotion.unclipAncestors(b);
  int pl = b.getPaddingLeft() > 0 ? b.getPaddingLeft() : a.dp(16);
  int pt = b.getPaddingTop() > 0 ? b.getPaddingTop() : a.dp(6);
@@ -144,6 +145,7 @@ final class DetailScreen {
  }
 
  static void styleHeroPlayButton(MainActivity a, Button b, boolean focused) {
+ if (a != null) a.applyFocusTextWeight(b, focused);
  FocusMotion.unclipAncestors(b);
  GradientDrawable d = new GradientDrawable();
  d.setShape(GradientDrawable.RECTANGLE);
@@ -734,6 +736,7 @@ final class DetailScreen {
  null);
  }
  });
+ btn.setSelected(active);
  btn.setSingleLine(true);
  btn.setMinWidth(0);
  btn.setMinimumWidth(0);
