@@ -1447,11 +1447,11 @@ final class PlayerChrome {
  if (frames != null || framesLoading) return;
  framesLoading = true;
  try {
- Bitmap[] cache = new Bitmap[24];
+ Bitmap[] cache = new Bitmap[95];
  for (int i = 0; i < cache.length; i++) {
  String name =
  String.format(
- java.util.Locale.ROOT, "loading/frame_%02d.webp", i + 1);
+ java.util.Locale.ROOT, "loading/frame_%03d.webp", i + 1);
  try (InputStream in = a.getAssets().open(name)) {
  BitmapFactory.Options options = new BitmapFactory.Options();
  options.inPreferredConfig = Bitmap.Config.ARGB_8888;
