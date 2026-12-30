@@ -2195,15 +2195,25 @@ final class TvLive {
 
  web = new TvWebView(a);
  handedOffToNative = false;
+ try {
+ web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+ } catch (Throwable ignored) {
+ }
  WebSettings s = web.getSettings();
  s.setJavaScriptEnabled(true);
  s.setDomStorageEnabled(true);
  s.setMediaPlaybackRequiresUserGesture(false);
  s.setUseWideViewPort(true);
  s.setLoadWithOverviewMode(true);
+ try {
+ s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+ s.setSupportZoom(false);
+ s.setBuiltInZoomControls(false);
+ s.setDisplayZoomControls(false);
+ } catch (Throwable ignored) {
+ }
  s.setUserAgentString(UA);
- if (Build.VERSION.SDK_INT >= 21)
- s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+ AppLog.i("TvLive", "player webview hw=" + web.isHardwareAccelerated());
  web.setWebChromeClient(
  new WebChromeClient() {
  @Override
@@ -3146,6 +3156,7 @@ final class TvLive {
  static final String INJECT_JS =
  "(function(){"
  + "try{"
+ + "var perf=document.getElementById('wf_perf');if(!perf){perf=document.createElement('style');perf.id='wf_perf';perf.textContent='*{animation:none!important;transition:none!important;}';document.head&&document.head.appendChild(perf);}"
  + "var pump=function(){"
  + "var sels=['.vjs-big-play-button','.dplayer-play-icon','.xgplayer-start','.prism-player .play-btn','.play-button','.live-play'];"
  + "for(var i=0;i<sels.length;i++){var el=document.querySelector(sels[i]);if(el){try{el.click();}catch(e){}}}"

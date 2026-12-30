@@ -392,6 +392,35 @@ final class AiBridge {
     if (cmd.isEmpty() && path.startsWith("/action/")) cmd = path.substring("/action/".length());
     final String command = cmd;
     final JSONObject p = params;
+    if ("js".equals(command)) {
+      final String code = p.optString("code", "");
+      if (code == null || code.isEmpty()) throw new IllegalStateException("missing code");
+      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+      final String[] result = {null};
+      a.ui.post(
+          () -> {
+            try {
+              WebView wv = findWebView(a.root);
+              if (wv == null) {
+                latch.countDown();
+                return;
+              }
+              wv.evaluateJavascript(
+                  code,
+                  value -> {
+                    result[0] = value;
+                    latch.countDown();
+                  });
+            } catch (Throwable error) {
+              result[0] = "error: " + error;
+              latch.countDown();
+            }
+          });
+      latch.await(3000, TimeUnit.MILLISECONDS);
+      out.put("ok", result[0] != null);
+      out.put("result", result[0] == null ? "" : result[0]);
+      return out;
+    }
     final Object[] result = new Object[] {null};
     try {
       runOnMain(
