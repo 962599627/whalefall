@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "platform": "android-tv",
-  "versionName": "1.9.554",
-  "versionCode": 19554,
+  "versionName": "1.9.562",
+  "versionCode": 19562,
   "minSdk": 23,
   "prerelease": false,
-  "notes": "IPTV/WebView 分类分离；收藏按分类+频道名标识并清理失效旧收藏（修复数量虚高）；IPTV 全量测速仅保留可用源；央视频道 IPTV 分类使用原生硬解源；WebView 官方源禁 P2P/降渲染压力；新增 127.0.0.1:8765 ADB 调试接口；非 R8。",
-  "size": 38041518,
-  "sha256": "65f419f6805828e12ba576f685ea58638ff926e10f5164ebf8643be33239770d",
-  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.554/WhaleFall-1.9.554-android-tv.apk",
-  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.554/WhaleFall-1.9.554-android-tv.apk",
-  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.554",
+  "notes": "动态壁纸按设备能力自动选择1K/2K/4K并修复误转码/4K120失败提示；修复右侧导航上键误跳历史、按钮焦点背景永久残留；字体颜色全量生效，选中/聚焦加粗；非 R8。",
+  "size": 38049710,
+  "sha256": "71d6c0a621115a880862b4bf021aae1f92029970d9e6076c71f0d32e8324b4bb",
+  "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
+  "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
+  "release_url": "https://github.com/962599627/whalefall/releases/tag/whalefall-1.9.562",
   "variants": [
     {
       "kind": "tv",
       "label": "TV / 盒子版（非 R8）",
-      "size": 38041518,
-      "sha256": "65f419f6805828e12ba576f685ea58638ff926e10f5164ebf8643be33239770d",
-      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.554/WhaleFall-1.9.554-android-tv.apk",
-      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.554/WhaleFall-1.9.554-android-tv.apk"
+      "size": 38049710,
+      "sha256": "71d6c0a621115a880862b4bf021aae1f92029970d9e6076c71f0d32e8324b4bb",
+      "url": "https://gh-proxy.org/https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk",
+      "githubUrl": "https://github.com/962599627/whalefall/releases/download/whalefall-1.9.562/WhaleFall-1.9.562-android-tv.apk"
     }
   ]
 }
