@@ -2103,6 +2103,7 @@ final class TvLive {
  FrameLayout overlay;
  int previousOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  TvWebView web;
+ boolean handedOffToNative;
  FrameLayout chrome;
  LinearLayout topBar;
  TextView title;
@@ -2193,6 +2194,7 @@ final class TvLive {
  overlay.setFocusableInTouchMode(true);
 
  web = new TvWebView(a);
+ handedOffToNative = false;
  WebSettings s = web.getSettings();
  s.setJavaScriptEnabled(true);
  s.setDomStorageEnabled(true);
@@ -2204,6 +2206,17 @@ final class TvLive {
  s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
  web.setWebChromeClient(
  new WebChromeClient() {
+ @Override
+ public boolean onConsoleMessage(android.webkit.ConsoleMessage cm) {
+ try {
+ if (cm != null && cm.message() != null && cm.message().startsWith("WHALEMEDIA:")) {
+ noteMediaRequest(web, cm.message().substring("WHALEMEDIA:".length()));
+ }
+ } catch (Throwable ignored) {
+ }
+ return false;
+ }
+
  @Override
  public void onProgressChanged(WebView v, int progress) {
  if (loadingSub != null && progress > 0 && progress < 100) {
@@ -2247,11 +2260,48 @@ final class TvLive {
  public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
  injectStarted = false;
  showLoading(playingName);
+ try {
+ v.evaluateJavascript(LiveWebKernel.HOOK_JS, null);
+ } catch (Throwable ignored) {
+ }
+ }
+
+ @Override
+ public android.webkit.WebResourceResponse shouldInterceptRequest(
+ WebView v, android.webkit.WebResourceRequest request) {
+ try {
+ if (request != null && request.getUrl() != null)
+ noteMediaRequest(v, request.getUrl().toString());
+ } catch (Throwable ignored) {
+ }
+ return null;
+ }
+
+ @Override
+ @SuppressWarnings("deprecation")
+ public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, String url) {
+ try {
+ noteMediaRequest(v, url);
+ } catch (Throwable ignored) {
+ }
+ return null;
+ }
+
+ @Override
+ public void onLoadResource(WebView v, String url) {
+ try {
+ noteMediaRequest(v, url);
+ } catch (Throwable ignored) {
+ }
  }
 
  @Override
  public void onPageFinished(WebView v, String url) {
  hideLoading();
+ try {
+ v.evaluateJavascript(LiveWebKernel.HOOK_JS, null);
+ } catch (Throwable ignored) {
+ }
  if (infoSize != null && web != null) {
  infoSize.setText(web.getWidth() + " × " + web.getHeight());
  }
@@ -2396,8 +2446,39 @@ final class TvLive {
  }
  }
 
+ /** 1.9.535：TvLive 官方网页直播（央视频道/卫视）抓到媒体地址后转原生 ExoPlayer。 */
+ void noteMediaRequest(WebView v, String url) {
+ if (handedOffToNative || !a.isTvDevice()) return;
+ if (url == null || !LiveWebKernel.isMediaUrl(url)) return;
+ handedOffToNative = true;
+ final String mediaUrl = url;
+ final String referer =
+ v != null && v.getUrl() != null && !v.getUrl().isEmpty() ? v.getUrl() : url;
+ final String cookie = android.webkit.CookieManager.getInstance().getCookie(mediaUrl);
+ final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+ headers.put("User-Agent", UA);
+ headers.put("Referer", referer);
+ if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
+ final String name = playingName;
+ AppLog.i("TvLive", "player media handoff url=" + mediaUrl + " channel=" + name);
+ a.ui.post(
+ () -> {
+ try {
+ close();
+ a.open(
+ new MainActivity.Screen(
+ () -> NativeLiveScreen.show(a, name, mediaUrl, headers)),
+ true);
+ } catch (Throwable error) {
+ handedOffToNative = false;
+ AppLog.i("TvLive", "player handoff failed=" + error.getClass().getSimpleName());
+ }
+ });
+ }
+
  void load() {
  if (list.isEmpty()) return;
+ handedOffToNative = false;
  injectStarted = false;
  handler.removeCallbacks(inject);
  String url = list.get(index).url;

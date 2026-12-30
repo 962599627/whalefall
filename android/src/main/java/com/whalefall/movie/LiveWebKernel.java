@@ -101,7 +101,7 @@ final class LiveWebKernel {
   }
 
   /** 1.9.532：注入 JS 探针，捕获网页播放器设置的媒体地址，交原生 ExoPlayer。 */
-  private static final String HOOK_JS =
+  static final String HOOK_JS =
       "(function(){"
           + "if(window.__wlMediaHook)return;window.__wlMediaHook=1;"
           + "function R(u){try{if(u&&/\\.(m3u8|flv|mpd|mp4)/i.test(String(u)))console.log('WHALEMEDIA:'+u)}catch(e){}}"
