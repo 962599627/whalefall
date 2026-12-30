@@ -22,6 +22,8 @@ final class FocusMotion {
  /** 1.9.558：记录控件原始背景；失焦后恢复它，不能把 FocusMotion 的 flat normal 色永久写入。 */
  Drawable baseBackground;
  boolean baseCaptured;
+ /** 1.9.561：分类/筛选等“normal 色就是选中态”的控件不能套用基础背景还原。 */
+ boolean restoreBase = true;
  }
 
  static boolean hasDirectScrollChild(ViewGroup g) {
@@ -82,6 +84,38 @@ final class FocusMotion {
  int activeText,
  boolean border,
  float gain) {
+ styleInternal(
+ a, view, focused, normal, active, radius, idleText, activeText, border, gain, true);
+ }
+
+ /** normal 色承担选中态时使用：失焦保留 normal/active 的逻辑色，不还原原始背景。 */
+ static void styleStateful(
+ MainActivity a,
+ View view,
+ boolean focused,
+ int normal,
+ int active,
+ int radius,
+ int idleText,
+ int activeText,
+ boolean border,
+ float gain) {
+ styleInternal(
+ a, view, focused, normal, active, radius, idleText, activeText, border, gain, false);
+ }
+
+ private static void styleInternal(
+ MainActivity a,
+ View view,
+ boolean focused,
+ int normal,
+ int active,
+ int radius,
+ int idleText,
+ int activeText,
+ boolean border,
+ float gain,
+ boolean restoreBase) {
  unclipAncestors(view);
  TvNav.markRing(view);
  if (a != null) a.applyFocusTextWeight(view, focused);
@@ -97,6 +131,7 @@ final class FocusMotion {
  view.animate().cancel();
  }
  state.targetColor = focused ? active : normal;
+ state.restoreBase = restoreBase;
  state.normal = normal;
  state.active = active;
  state.idleText = idleText;
@@ -111,7 +146,7 @@ final class FocusMotion {
  if (original != null && original != state.background) state.baseBackground = original;
  }
  // 失焦必须回到原背景（玻璃卡片/选中背景），不能停留在 FocusMotion 的 normal 纯色。
- if (!focused && state.baseBackground != null) {
+ if (!focused && state.baseBackground != null && state.restoreBase) {
  cancel(state);
  state.pressed = false;
  state.emphasis.snap(0);

@@ -1095,7 +1095,7 @@ public final class GlobalSearchScreen implements AutoCloseable {
  boolean selected = key.isEmpty() ? selectedSources.isEmpty() : selectedSources.contains(key);
  b.setSelected(selected);
  b.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  b,
  focused,
@@ -1147,7 +1147,7 @@ public final class GlobalSearchScreen implements AutoCloseable {
  filterClearChip.setPadding(a.dp(14), 0, a.dp(14), 0);
  filterClearChip.setGravity(Gravity.CENTER);
  filterClearChip.setTextColor(0xffff8fb1);
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  filterClearChip,
  false,
@@ -1160,7 +1160,7 @@ public final class GlobalSearchScreen implements AutoCloseable {
  1.02f);
  filterClearChip.setOnFocusChangeListener(
  (v, focused) ->
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  filterClearChip,
  focused,
@@ -1402,7 +1402,7 @@ public final class GlobalSearchScreen implements AutoCloseable {
  chip.setFocusableInTouchMode(true);
  chip.setOnFocusChangeListener(
  (v, focused) ->
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  v,
  focused,

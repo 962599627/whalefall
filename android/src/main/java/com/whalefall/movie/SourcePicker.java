@@ -356,7 +356,7 @@ final class SourcePicker {
  Runnable paint =
  () -> {
  boolean focused = button.hasFocus();
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  button,
  focused,

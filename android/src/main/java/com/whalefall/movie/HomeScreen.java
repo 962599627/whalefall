@@ -2273,7 +2273,7 @@ final class HomeScreen {
  boolean selected = state.category.equals(tabIds.get(b));
  b.setSelected(selected);
  // 1.9.322：分类 tab 选中只换浅强调底，文字保持 TEXT_PRIMARY_T（不再深色字/粉色渐变压色块）
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  b,
  b.hasFocus(),
@@ -2309,7 +2309,7 @@ final class HomeScreen {
  }
  b.setText(name + " ");
  b.setSelected(hidden);
- FocusMotion.style(
+ FocusMotion.styleStateful(
  a,
  b,
  b.hasFocus(),
