@@ -112,6 +112,7 @@ final class LiveWebKernel {
   static final String HOOK_JS =
       "(function(){"
           + "if(window.__wlMediaHook)return;window.__wlMediaHook=1;"
+          + "try{window.RTCPeerConnection=undefined;window.webkitRTCPeerConnection=undefined;window.RTCDataChannel=undefined;}catch(e){}"
           + "function R(u){try{if(u&&/\\.(m3u8|flv|mpd|mp4)/i.test(String(u)))console.log('WHALEMEDIA:'+u)}catch(e){}}"
           + "try{var f=window.fetch;if(f){window.fetch=function(i,o){try{var u=(typeof i==='string')?i:(i&&i.url);R(u)}catch(e){}return f.apply(this,arguments)}}}catch(e){}"
           + "try{var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{R(u)}catch(e){}return o.apply(this,arguments)}}catch(e){}"
