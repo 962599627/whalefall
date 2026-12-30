@@ -1094,19 +1094,65 @@ final class SettingsScreen {
  "Wallpaper",
  "video accepted size=" + size[0] + "x" + size[1] + " transcode=optional");
  }
+ maybeAutoTranscode(a, target);
+ }
+
+ /** 1.9.555：按设备屏幕档位与编码器能力，自动转码成 1K/2K/4K 动态壁纸。 */
+ static boolean maybeAutoTranscode(MainActivity a, File target) {
+ if (a == null || target == null || !target.isFile()) return false;
+ WallpaperTarget.Probe probe = WallpaperTarget.probe(target);
+ if (probe.width <= 0 || probe.height <= 0) return false;
+ WallpaperTarget wanted =
+ WallpaperTarget.detect(a, probe.width, probe.height, probe.fps);
+ boolean need =
+ WallpaperTarget.needsTranscode(wanted, probe.width, probe.height, probe.fps);
+ AppLog.i(
+ "Wallpaper",
+ "auto check src="
+ + probe.width
+ + "x"
+ + probe.height
+ + "@"
+ + Math.round(probe.fps)
+ + " target="
+ + wanted.label
+ + " "
+ + wanted.width
+ + "x"
+ + wanted.height
+ + "@"
+ + wanted.fps
+ + " need="
+ + need);
+ if (!need) return false;
+ a.prefs.edit().putBoolean("wallpaper_transcode_tried", true).apply();
+ a.ui.post(() -> startWallpaperTranscode(a, target, probe.width, probe.height));
+ return true;
  }
 
  /** 1.9.108：动态壁纸严格限制 H.264 + ≤1080p + ≤30fps，避免旧 TV 黑屏。 */
  /** 1.9.230：超大壁纸后台转码（进度弹窗，可取消）。 */
  static void startWallpaperTranscode(
  MainActivity a, final File src, final int srcW, final int srcH) {
- final File dst = new File(a.getFilesDir(), "wallpaper-video-1080.mp4");
+ final File dst = new File(a.getFilesDir(), "wallpaper-video-converted.mp4");
+ WallpaperTarget.Probe srcProbe = WallpaperTarget.probe(src);
+ final WallpaperTarget profile =
+ WallpaperTarget.detect(a, srcW, srcH, srcProbe.fps);
  final TextView progress = a.text("正在转码 0%", 14, MainActivity.WHITE);
  progress.setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(8));
  final AppDialog dialog =
  new AppDialog.Builder(a)
  .setTitle("优化视频壁纸")
- .setMessage("视频分辨率过高（" + srcW + "x" + srcH + "），将自动转为 1080p。")
+ .setMessage(
+ "将按本机性能转为 "
+ + profile.label
+ + "（"
+ + profile.width
+ + "×"
+ + profile.height
+ + "@"
+ + profile.fps
+ + "）")
  .setView(progress)
  .setNegativeButton(
  "取消",
@@ -1114,10 +1160,28 @@ final class SettingsScreen {
  .show();
  AppLog.i(
  "Wallpaper",
- "transcode start src=" + srcW + "x" + srcH + " dst=1920x1080 pct=0");
+ "transcode start src="
+ + srcW
+ + "x"
+ + srcH
+ + " target="
+ + profile.label
+ + " "
+ + profile.width
+ + "x"
+ + profile.height
+ + "@"
+ + profile.fps
+ + " bitrate="
+ + profile.bitrate
+ + " pct=0");
  WallpaperTranscoder.start(
  src,
  dst,
+ profile.width,
+ profile.height,
+ profile.fps,
+ profile.bitrate,
  new WallpaperTranscoder.Callback() {
  @Override
  public void progress(final int pct) {
@@ -1144,7 +1208,7 @@ final class SettingsScreen {
  }
  a.prefs.edit().putBoolean(Prefs.WALLPAPER_VIDEO, true).apply();
  AppLog.i("Wallpaper", "transcode done path=" + target.getAbsolutePath());
- a.toast("视频壁纸已优化为 1080p");
+ a.toast("视频壁纸已按本机性能优化为 " + profile.label);
  a.refresh();
  if (a.root != null) a.applyWallpaper(a.root);
  } catch (Throwable error) {

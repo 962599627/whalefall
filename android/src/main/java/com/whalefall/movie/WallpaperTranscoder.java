@@ -36,6 +36,18 @@ final class WallpaperTranscoder {
   }
 
   static void start(final File src, final File dst, final Callback callback) {
+    start(src, dst, 1920, 1080, 30, 6_000_000, callback);
+  }
+
+  /** 1.9.555：按设备能力选择的目标尺寸/帧率/码率转码。 */
+  static void start(
+      final File src,
+      final File dst,
+      final int targetW,
+      final int targetH,
+      final int targetFps,
+      final int targetBitrate,
+      final Callback callback) {
     if (running) {
       callback.failed("busy");
       return;
@@ -45,7 +57,7 @@ final class WallpaperTranscoder {
     new Thread(
             () -> {
               try {
-                transcode(src, dst, callback);
+                transcode(src, dst, targetW, targetH, targetFps, targetBitrate, callback);
                 callback.done(dst);
               } catch (Throwable error) {
                 AppLog.i(
@@ -64,7 +76,15 @@ final class WallpaperTranscoder {
         .start();
   }
 
-  private static void transcode(File src, File dst, Callback cb) throws Exception {
+  private static void transcode(
+      File src,
+      File dst,
+      int targetW,
+      int targetH,
+      int targetFps,
+      int targetBitrate,
+      Callback cb)
+      throws Exception {
     MediaExtractor ex = new MediaExtractor();
     ex.setDataSource(src.getAbsolutePath());
     int track = -1;
@@ -85,15 +105,10 @@ final class WallpaperTranscoder {
     long durationUs = inFormat.containsKey(MediaFormat.KEY_DURATION)
         ? inFormat.getLong(MediaFormat.KEY_DURATION) : 0;
     int outW = srcW, outH = srcH;
-    if (Math.max(outW, outH) > 1920) {
-      float s = 1920f / Math.max(outW, outH);
-      outW = even(Math.round(outW * s));
-      outH = even(Math.round(outH * s));
-    }
-    if (Math.min(outW, outH) > 1080) {
-      float s = 1080f / Math.min(outW, outH);
-      outW = even(Math.round(outW * s));
-      outH = even(Math.round(outH * s));
+    float scale = Math.min(1f, Math.min(targetW / (float) srcW, targetH / (float) srcH));
+    if (scale < 1f) {
+      outW = even(Math.round(srcW * scale));
+      outH = even(Math.round(srcH * scale));
     }
     AppLog.i(
         "Wallpaper",
@@ -105,8 +120,19 @@ final class WallpaperTranscoder {
             + outW
             + "x"
             + outH
+            + " fps="
+            + targetFps
+            + " bitrate="
+            + targetBitrate
             + " pct=0");
     String mime = inFormat.getString(MediaFormat.KEY_MIME);
+    try {
+      if (inFormat.containsKey(MediaFormat.KEY_FRAME_RATE)
+          && inFormat.getInteger(MediaFormat.KEY_FRAME_RATE) > targetFps) {
+        inFormat.setInteger(MediaFormat.KEY_FRAME_RATE, targetFps);
+      }
+    } catch (Throwable ignored) {
+    }
     MediaCodec dec = MediaCodec.createDecoderByType(mime);
     dec.configure(inFormat, null, null, 0);
     dec.start();
@@ -114,8 +140,8 @@ final class WallpaperTranscoder {
         MediaFormat.createVideoFormat("video/avc", outW, outH);
     encFormat.setInteger(
         MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-    encFormat.setInteger(MediaFormat.KEY_BIT_RATE, 6_000_000);
-    encFormat.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+    encFormat.setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate);
+    encFormat.setInteger(MediaFormat.KEY_FRAME_RATE, targetFps);
     encFormat.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
     MediaCodec enc = MediaCodec.createEncoderByType("video/avc");
     enc.configure(encFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -125,6 +151,8 @@ final class WallpaperTranscoder {
     boolean muxStarted = false;
     MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
     boolean inDone = false, decDone = false, encDone = false;
+    long frameIntervalUs = 1_000_000L / Math.max(1, targetFps);
+    long nextFrameUs = 0;
     while (!encDone && !cancelRequested) {
       if (!inDone) {
         int in = dec.dequeueInputBuffer(10000);
@@ -146,13 +174,17 @@ final class WallpaperTranscoder {
             decDone = true;
             enc.signalEndOfInputStream();
           } else {
-            ByteBuffer frame = dec.getOutputBuffer(out);
-            if (frame != null) {
-              int inIdx = enc.dequeueInputBuffer(10000);
-              if (inIdx >= 0) {
-                ByteBuffer encIn = enc.getInputBuffer(inIdx);
-                scaleYuv(frame, outW, outH, encIn, srcW, srcH);
-                enc.queueInputBuffer(inIdx, 0, outW * outH * 3 / 2, info.presentationTimeUs, 0);
+            long ptsUs = info.presentationTimeUs;
+            if (ptsUs + 1000L >= nextFrameUs) {
+              ByteBuffer frame = dec.getOutputBuffer(out);
+              if (frame != null) {
+                int inIdx = enc.dequeueInputBuffer(10000);
+                if (inIdx >= 0) {
+                  ByteBuffer encIn = enc.getInputBuffer(inIdx);
+                  scaleYuv(frame, outW, outH, encIn, srcW, srcH);
+                  enc.queueInputBuffer(inIdx, 0, outW * outH * 3 / 2, ptsUs, 0);
+                  nextFrameUs = ptsUs + frameIntervalUs;
+                }
               }
             }
           }
