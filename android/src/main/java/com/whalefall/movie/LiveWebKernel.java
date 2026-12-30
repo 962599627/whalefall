@@ -118,6 +118,25 @@ final class LiveWebKernel {
   private static Page createSystem(
       final MainActivity a, final ErrorSink sink, final MediaSink mediaSink) {
     final WebView view = new WebView(a);
+    try {
+      // 1.9.534：记录实际硬件加速状态；若窗口未开硬件加速则强制 WebView 硬件层
+      boolean winFlag =
+          (a.getWindow().getAttributes().flags
+                  & android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+              != 0;
+      AppLog.i(
+          TAG,
+          "webview hardwareAccelerated="
+              + view.isHardwareAccelerated()
+              + " windowFlag="
+              + winFlag
+              + " sdk="
+              + android.os.Build.VERSION.SDK_INT);
+      if (!view.isHardwareAccelerated()) {
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+      }
+    } catch (Throwable ignored) {
+    }
     WebSettings settings = view.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);

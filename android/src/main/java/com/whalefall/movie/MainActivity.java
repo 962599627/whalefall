@@ -1445,6 +1445,11 @@ public final class MainActivity extends Activity {
  @Override
  public void onCreate(Bundle b) {
  super.onCreate(b);
+ // 1.9.534：显式请求窗口硬件加速（清单已声明 hardwareAccelerated=true，这里再兜底一次）
+ try {
+ getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+ } catch (Throwable ignored) {
+ }
  privateMode = PrivacySpace.active;
  if (privateMode) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
  activeActivity = this;
