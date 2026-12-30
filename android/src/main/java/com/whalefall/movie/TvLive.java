@@ -272,7 +272,7 @@ final class TvLive {
  TextView subTitle;
  EditText search;
  TextView clearBtn;
- String group = a.isTvDevice() ? GROUP_IPTV : GROUP_CCTV;
+ String group = GROUP_CCTV;
  String query = "";
  /** 1.9.153：开源 IPTV 二级筛选（央视/卫视/地方/其他，空=全部）。 */
  String iptvFilter = "";
@@ -293,6 +293,8 @@ final class TvLive {
  int previewWidth) {
  this.a = a;
  this.store = store;
+ // 1.9.551：电视默认进 IPTV 原生分类（流畅）；手机仍默认央视频道 WebView。
+ this.group = a.isTvDevice() ? GROUP_IPTV : GROUP_CCTV;
  this.wide = wide;
  this.sidePad = sidePad;
  this.railWidth = railWidth;
