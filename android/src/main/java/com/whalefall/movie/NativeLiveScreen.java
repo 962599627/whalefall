@@ -187,6 +187,21 @@ final class NativeLiveScreen {
  currentSurface = null;
  }
 
+ /** 1.9.539：AI/ADB 调试接口用（主线程）。 */
+ static org.json.JSONObject debugInfoOnMain() {
+ org.json.JSONObject o = new org.json.JSONObject();
+ try {
+ o.put("hasPlayer", player != null);
+ o.put("outputType", output == null ? "none" : output.outputName());
+ o.put("surfaceValid", currentSurface != null && currentSurface.isValid());
+ o.put("fallbackCount", fallbackUrls == null ? 0 : fallbackUrls.size());
+ o.put("fallbackIndex", fallbackIndex);
+ o.put("headerCount", requestHeaders == null ? 0 : requestHeaders.size());
+ } catch (Throwable ignored) {
+ }
+ return o;
+ }
+
  static boolean handleBack(MainActivity a) {
  close(a);
  a.popBack();

@@ -766,6 +766,65 @@ public class MoviePlayer {
  return null;
  }
 
+ /** 1.9.539：AI/ADB 调试接口用（必须在主线程调用）。 */
+ public org.json.JSONObject debugInfoOnMain(MainActivity a) {
+ org.json.JSONObject o = new org.json.JSONObject();
+ try {
+ o.put("released", released);
+ o.put("uri", safeDebugUrl(uri == null ? "" : uri.toString()));
+ o.put("videoDecoder", videoDecoder);
+ o.put("audioDecoder", audioDecoder);
+ o.put("decodeKind", decoderKind(videoDecoder));
+ o.put("firstFrameMs", firstFrameMs);
+ o.put("droppedFrames", droppedFrames);
+ o.put("readySent", readySent);
+ o.put("unsupportedVideo", unsupportedVideo);
+ o.put("lastError", lastError == null ? "" : lastError);
+ o.put("lastHttpStatus", lastHttpStatus);
+ o.put("mediaMime", mediaMime == null ? "" : mediaMime);
+ if (exo != null) {
+ o.put("playbackState", stateName(exo.getPlaybackState()));
+ o.put("playWhenReady", exo.getPlayWhenReady());
+ o.put("isPlaying", exo.isPlaying());
+ o.put("positionMs", exo.getCurrentPosition());
+ o.put("durationMs", exo.getDuration());
+ o.put("bufferedPositionMs", exo.getBufferedPosition());
+ o.put("bufferedPercentage", exo.getBufferedPercentage());
+ androidx.media3.common.PlaybackException pe = exo.getPlayerError();
+ if (pe != null) {
+ o.put("playerError", pe.getErrorCodeName());
+ o.put("playerErrorMessage", String.valueOf(pe.getMessage()));
+ }
+ }
+ } catch (Throwable error) {
+ try {
+ o.put("error", String.valueOf(error));
+ } catch (Throwable ignored) {
+ }
+ }
+ return o;
+ }
+
+ private static String stateName(int state) {
+ switch (state) {
+ case androidx.media3.common.Player.STATE_IDLE:
+ return "IDLE";
+ case androidx.media3.common.Player.STATE_BUFFERING:
+ return "BUFFERING";
+ case androidx.media3.common.Player.STATE_READY:
+ return "READY";
+ case androidx.media3.common.Player.STATE_ENDED:
+ return "ENDED";
+ default:
+ return String.valueOf(state);
+ }
+ }
+
+ private static String safeDebugUrl(String url) {
+ int q = url.indexOf('?');
+ return q >= 0 ? url.substring(0, q) + "?..." : url;
+ }
+
  public void start() {
  onMain(
  () -> {

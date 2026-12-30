@@ -1453,6 +1453,11 @@ public final class MainActivity extends Activity {
  privateMode = PrivacySpace.active;
  if (privateMode) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
  activeActivity = this;
+ // 1.9.539：启动 127.0.0.1:8765 本地 AI/ADB 调试桥（adb forward 后可 curl /state /logs /action）
+ try {
+ AiBridge.start(this);
+ } catch (Throwable ignored) {
+ }
  initX5Kernel();
  installPluginCrashGuard();
  // 1.9.485：全局焦点监听——每次焦点转移都记录「从谁到谁 + 来源代码位置」
