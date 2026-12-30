@@ -2320,7 +2320,21 @@ final class TvLive {
  handler.postDelayed(Player.this::pressFullscreenKey, 4500);
  }
  });
+ // 1.9.544：TV 上 WebView 先按 1280x720 渲染再放大到屏幕，降低 Chromium 合成/绘制像素量，
+ // 避免 1920x1080 全屏 WebView 在最差 92% 的帧都出现 Slow issue draw commands。
+ if (a.isTvDevice() && a.windowWidth() > 1280 && a.windowHeight() > 720) {
+ int vw = 1280;
+ int vh = 720;
+ overlay.addView(
+ web,
+ new FrameLayout.LayoutParams(vw, vh, Gravity.TOP | Gravity.LEFT));
+ web.setPivotX(0f);
+ web.setPivotY(0f);
+ web.setScaleX(a.windowWidth() / (float) vw);
+ web.setScaleY(a.windowHeight() / (float) vh);
+ } else {
  overlay.addView(web, new FrameLayout.LayoutParams(-1, -1));
+ }
 
  // chrome 容器：顶栏 + 右侧信息面板 + 底部频道条，随 3 秒计时整体淡出
  boolean widePlayer =
@@ -2397,6 +2411,21 @@ final class TvLive {
  android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
  }
  overlay.requestFocus();
+ try {
+ web.post(
+ () ->
+ AppLog.i(
+ "TvLive",
+ "webview attached hw="
+ + web.isHardwareAccelerated()
+ + " layer="
+ + web.getLayerType()
+ + " size="
+ + web.getWidth()
+ + "x"
+ + web.getHeight()));
+ } catch (Throwable ignored) {
+ }
  load();
  handler.postDelayed(this::startInject, 2500);
  showChrome();

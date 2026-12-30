@@ -273,6 +273,13 @@ final class AiBridge {
                 w.put("url", sanitizeUrl(web.getUrl()));
                 w.put("progress", web.getProgress());
                 w.put("title", String.valueOf(web.getTitle()));
+                try {
+                  w.put("hardwareAccelerated", web.isHardwareAccelerated());
+                  w.put("layerType", web.getLayerType());
+                  w.put("width", web.getWidth());
+                  w.put("height", web.getHeight());
+                } catch (Throwable ignored) {
+                }
                 out.put("webview", w);
               }
             } catch (Throwable error) {
