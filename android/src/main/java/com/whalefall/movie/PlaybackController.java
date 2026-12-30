@@ -1129,6 +1129,10 @@ final class PlaybackController {
  AppLog.w("Mini", "resume failed", error);
  }
  }
+ // 1.9.529：返回详情小窗后焦点落在播放键（不是顶部返回键）
+ a.ui.post(() -> a.focusDetailReturnPlay("post"));
+ a.ui.postDelayed(() -> a.focusDetailReturnPlay("settle"), 260);
+ a.ui.postDelayed(() -> a.focusDetailReturnPlay("settle2"), 520);
  }
 
  /** 1.9.378：当前集在活动线路里的下标；详情页会重建 Episode 对象，indexOf 失效时按集名回退。 */
@@ -1272,6 +1276,8 @@ final class PlaybackController {
  }
  }
  AppLog.i("Mini", "enter overlay mini");
+ a.ui.post(() -> a.focusDetailReturnPlay("overlay-post"));
+ a.ui.postDelayed(() -> a.focusDetailReturnPlay("overlay-settle"), 260);
  }
 
  /** 1.9.387：叠加层模式放大：隐藏页面、缩放复位，不重建 root。 */

@@ -1010,6 +1010,7 @@ final class TvDetailLayout {
  View allEpisodes = a.root.findViewWithTag("episodes-all");
  View nextPage = a.root.findViewWithTag("episodes-next");
  View miniVideo = a.root.findViewWithTag("mini-video");
+ View miniCenterPlay = a.root.findViewWithTag("mini-center-play");
  View miniPlay = a.root.findViewWithTag("mini-play");
  View miniExpand = a.root.findViewWithTag("mini-expand");
  View miniStop = a.root.findViewWithTag("mini-stop");
@@ -1021,15 +1022,21 @@ final class TvDetailLayout {
  for (View v :
  new View[] {
  back, fav, play, heroFocus, order, favAct, copy, synopsis, introChip,
- allEpisodes, nextPage, miniVideo, miniPlay, miniExpand, miniStop
+ allEpisodes, nextPage, miniVideo, miniCenterPlay, miniPlay, miniExpand, miniStop
  })
  if (v != null) all.add(v);
  all.addAll(lines);
  all.addAll(episodes);
  for (View v : all) if (v.getId() == View.NO_ID) v.setId(View.generateViewId());
 
- View leftVideo =
- miniVideo != null && miniVideo.isShown() ? miniVideo : heroFocus;
+ View leftVideo = null;
+ // 小窗中央播放键（▶）优先作为左侧「视频/播放」焦点目标
+ for (View cand : new View[] {miniCenterPlay, miniVideo, heroFocus}) {
+ if (cand != null && cand.isShown() && cand.isFocusable()) {
+ leftVideo = cand;
+ break;
+ }
+ }
  int leftVideoId = leftVideo == null ? View.NO_ID : leftVideo.getId();
  View rightFirst = null;
  for (View v : new View[] {introChip, synopsis, order, favAct, copy, play}) {
@@ -1212,6 +1219,15 @@ final class TvDetailLayout {
  }
 
  // 小窗控件链：方向键可进出，不卡死
+ if (miniCenterPlay != null) {
+ miniCenterPlay.setNextFocusLeftId(miniCenterPlay.getId());
+ miniCenterPlay.setNextFocusRightId(
+ rightFirstId != View.NO_ID ? rightFirstId : miniCenterPlay.getId());
+ miniCenterPlay.setNextFocusUpId(back != null ? back.getId() : miniCenterPlay.getId());
+ miniCenterPlay.setNextFocusDownId(
+ !lines.isEmpty() ? lines.get(0).getId()
+ : rightFirstId != View.NO_ID ? rightFirstId : miniCenterPlay.getId());
+ }
  if (miniVideo != null) {
  if (miniPlay != null) {
  miniPlay.setNextFocusLeftId(miniPlay.getId());

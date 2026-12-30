@@ -158,6 +158,44 @@ public final class MainActivity extends Activity {
  */
  boolean miniTransitionGuard;
 
+ /** 1.9.529：返回详情小窗后应聚焦的播放按钮（小窗中央 ▶ / 小窗播放键 / 详情主播放键）。 */
+ View detailReturnPlayTarget() {
+ if (root == null) return null;
+ for (String tag :
+ new String[] {"mini-center-play", "mini-play", "detail-play", "detail-hero", "mini-video"}) {
+ View v = root.findViewWithTag(tag);
+ if (v != null && v.isFocusable() && v.isShown() && v.getVisibility() == View.VISIBLE) return v;
+ }
+ return null;
+ }
+
+ /** 仅在焦点为空/失效或落在返回/收藏/已隐藏的 hero 上时，把焦点拉回播放键（不抢用户已移动的焦点）。 */
+ void focusDetailReturnPlay(String reason) {
+ if (!miniMode || current == null || !current.detail) return;
+ View target = detailReturnPlayTarget();
+ if (target == null) return;
+ View f = getCurrentFocus();
+ if (f == target) return;
+ String ft = f == null || f.getTag() == null ? "" : String.valueOf(f.getTag());
+ boolean need =
+ f == null
+ || !f.isShown()
+ || !f.isAttachedToWindow()
+ || "detail-back".equals(ft)
+ || "detail-favorite".equals(ft)
+ || ft.startsWith("detail-hero")
+ || ft.startsWith("detail-play");
+ if (!need) return;
+ try {
+ if (target.requestFocus()) {
+ AppLog.i(
+ "DetailFocus",
+ "return focus play tag=" + target.getTag() + " from=" + ft + " reason=" + reason);
+ }
+ } catch (Throwable ignored) {
+ }
+ }
+
  /** 1.9.387：叠加层模式下被隐藏的页面子 View（保持 attached，只改可见性）。 */
  java.util.ArrayList<View> playerOverlayHidden;
  int playerLayerBaseW, playerLayerBaseH;
