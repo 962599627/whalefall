@@ -165,8 +165,15 @@ final class TvNav {
  if (view.getTag(BG_KEY) == null) view.setTag(BG_KEY, view.getBackground());
  if (view.getTag(TEXT_KEY) == null && view instanceof android.widget.TextView)
  view.setTag(TEXT_KEY, ((android.widget.TextView) view).getCurrentTextColor());
- view.setOnFocusChangeListener(
- (v, focused) -> applyFocus(a, v, focused, style, radiusDp));
+ // 1.9.560：不能覆盖调用方已有的焦点监听。此前这里直接 setOnFocusChangeListener，
+ // 导致在回调里调用 tagFocus/outline 的页面（如首页“全部历史”）失焦还原逻辑被静默丢掉。
+ View.OnFocusChangeListener previous = view.getOnFocusChangeListener();
+ if (previous instanceof InstalledFocusListener) {
+ ((InstalledFocusListener) previous).style = style;
+ ((InstalledFocusListener) previous).radiusDp = radiusDp;
+ } else {
+ view.setOnFocusChangeListener(new InstalledFocusListener(a, previous, style, radiusDp));
+ }
  // 1.9.75：安装监听只补能力，不在未聚焦时绘制任何可见状态
  if (view.hasFocus()) applyFocus(a, view, true, style, radiusDp);
  }
@@ -292,6 +299,33 @@ final class TvNav {
  static boolean hasFocusOverlay(View view) {
  return android.os.Build.VERSION.SDK_INT >= 23
  && view.getForeground() instanceof FocusDrawable;
+ }
+
+ /** 链式安装：先调用调用方原监听，再绘制 TvNav 焦点环。 */
+ private static final class InstalledFocusListener implements View.OnFocusChangeListener {
+ final View.OnFocusChangeListener original;
+ final MainActivity a;
+ int style, radiusDp;
+
+ InstalledFocusListener(
+ MainActivity a, View.OnFocusChangeListener original, int style, int radiusDp) {
+ this.a = a;
+ this.original = original;
+ this.style = style;
+ this.radiusDp = radiusDp;
+ }
+
+ @Override
+ public void onFocusChange(View view, boolean focused) {
+ if (original != null) {
+ try {
+ original.onFocusChange(view, focused);
+ } catch (Throwable error) {
+ AppLog.w("TvNav", "original focus listener failed", error);
+ }
+ }
+ applyFocus(a, view, focused, style, radiusDp);
+ }
  }
 
  /** 焦点环 overlay：内嵌式，画在内容之上；卡片额外画底部高亮条。 */
