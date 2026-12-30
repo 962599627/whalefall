@@ -46,6 +46,8 @@ final class IptvOrg {
    */
   static List<TvLive.Channel> curatedCctv() {
     List<TvLive.Channel> out = new ArrayList<>();
+    // 1.9.551：央视频道的非 DRM 原生源归入 IPTV 分类，官网 WebView 分类保持纯 WebView。
+    out.addAll(CctvNativeSources.channels());
     out.add(new TvLive.Channel("央视 · CCTV-13 新闻 · 推荐源", "http://ali-m-l.cztv.com/channels/lantian/channel21/1080p.m3u8", TvLive.GROUP_IPTV));
     out.add(new TvLive.Channel("央视 · CCTV-4K · 推荐源", "http://vip1.xinketongxun.fun:8082/tsfile/live/1026_1.m3u8", TvLive.GROUP_IPTV));
     out.add(new TvLive.Channel("央视 · CCTV-4 Europe · 推荐源", "https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cctv_4/live.livx/playlist.m3u8", TvLive.GROUP_IPTV));
@@ -53,8 +55,8 @@ final class IptvOrg {
   }
 
   /**
-   * 1.9.550：上游列表（iptv-org/缓存/asset）失效源太多，不再合并展示；只返回全量测速后保留的可用源。
-   * 这样即使缓存里有旧的 31 个失效源，也不会渲染出来。
+   * 1.9.550/551：上游列表（iptv-org/缓存/asset）失效源太多，不再合并展示；只返回全量测速后保留的可用源。
+   * 原生央视源现在也在 IPTV 分类；WebView 官网分类不再混入。
    */
   static List<TvLive.Channel> withCurated(List<TvLive.Channel> list) {
     return curatedCctv();

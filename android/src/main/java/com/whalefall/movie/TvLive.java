@@ -79,6 +79,15 @@ final class TvLive {
  /** 1.9.150：开源 IPTV（iptv-org M3U，原生 ExoPlayer）。 */
  static final String GROUP_IPTV = "开源 IPTV（原生）";
 
+ /** 1.9.551：显示分类时明确区分 IPTV 原生与 WebView 网页。 */
+ static String groupLabel(String group) {
+ if (GROUP_CCTV.equals(group)) return "央视频道（WebView）";
+ if (GROUP_SAT.equals(group)) return "卫视频道（WebView）";
+ if (GROUP_IPTV.equals(group)) return "IPTV（原生）";
+ if (GROUP_WEB.equals(group)) return "网页直播（WebView）";
+ return group;
+ }
+
  static final Object[][] WEBLIVE = {
  {"深视 4K 超高清", "https://www.sztv.com.cn/dianshi.shtml?id=24725"},
  {"深圳卫视", "https://www.sztv.com.cn/dianshi.shtml?id=7867"},
@@ -263,7 +272,7 @@ final class TvLive {
  TextView subTitle;
  EditText search;
  TextView clearBtn;
- String group = GROUP_CCTV;
+ String group = a.isTvDevice() ? GROUP_IPTV : GROUP_CCTV;
  String query = "";
  /** 1.9.153：开源 IPTV 二级筛选（央视/卫视/地方/其他，空=全部）。 */
  String iptvFilter = "";
@@ -650,13 +659,13 @@ final class TvLive {
  if (wide) {
  page.subTitle.setText(
  total
- + " 个频道 · 央视 "
- + cctvCount
- + " · 卫视 "
- + satCount
- + " · 官方网页直播，数字键换台，上下滑调亮度 / 音量");
+ + " 个频道 · IPTV "
+ + iptvCount
+ + " · WebView "
+ + (cctvCount + satCount + webCount)
+ + "，数字键换台，上下滑调亮度 / 音量");
  } else {
- page.subTitle.setText("共 " + total + " 个频道 · 官方网页直播，轻点频道直接播放");
+ page.subTitle.setText("共 " + total + " 个频道 · IPTV 与 WebView 已分栏，轻点频道直接播放");
  }
  }
  if (page.clearBtn != null) {
@@ -697,7 +706,7 @@ final class TvLive {
  MobileDetailScreen.bindTouchFeedback(chip);
  if (a.isTvDevice()) chip.setTag("tv-focus-cat:" + g);
  ExtraPages.tvFocus(a, chip, 999);
- TextView nm = a.text(gs[i], 12.5f, on ? 0xff31141f : 0xffd6e1f0);
+ TextView nm = a.text(groupLabel(gs[i]), 12.5f, on ? 0xff31141f : 0xffd6e1f0);
  nm.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
  chip.addView(nm);
  TextView ct =
@@ -946,7 +955,7 @@ final class TvLive {
  item.addView(bar, barLp);
  }
 
- TextView name = a.text(gs[i], 14, a.cardInk());
+ TextView name = a.text(groupLabel(gs[i]), 14, a.cardInk());
  name.setTextColor(a.cardInk());
  name.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
  item.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -2016,44 +2025,30 @@ final class TvLive {
  if (GROUP_MINE.equals(group))
  AppLog.i("IptvOrg", "play-from-favorite channel=" + channel.name);
  java.util.List<String> urls = new java.util.ArrayList<>();
+ java.util.List<String> nativeUrls = CctvNativeSources.urls(channel.name);
+ boolean nativeCctv = !nativeUrls.isEmpty();
+ if (nativeCctv) {
+ for (String u : nativeUrls) if (!urls.contains(u)) urls.add(u);
+ } else {
  for (Channel c : store.every())
  if (GROUP_IPTV.equals(c.group) && c.name.equals(channel.name) && !urls.contains(c.url))
  urls.add(c.url);
+ }
  if (urls.isEmpty()) urls.add(channel.url);
  final java.util.List<String> playlist = urls;
+ final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+ if (nativeCctv) headers.put("User-Agent", "AptvPlayer-UA");
+ final boolean forceHls = nativeCctv;
  AppLog.i(
  "IptvOrg",
- "open channel=" + channel.name + " url=" + channel.url + " fallbacks=" + urls.size());
+ "open channel=" + channel.name + " url=" + channel.url + " fallbacks=" + urls.size() + " native=" + nativeCctv);
  a.open(
  new MainActivity.Screen(
- () -> NativeLiveScreen.show(a, channel.name, playlist)),
+ () -> NativeLiveScreen.show(a, channel.name, playlist, headers, forceHls)),
  true);
  if (onClosed != null) onClosed.run();
  return;
  }
- // 1.9.545：TV 端央视频道改用非 DRM 的公开 HLS 源走原生硬解，避免官网 MSE(hls.js)
- // 在电视 WebView 主线程占 90% CPU 导致掉帧。CCTV-16/4K/8K 仍回落到下面的 WebView 分支。
- if (a.isTvDevice()
- && (GROUP_CCTV.equals(group)
- || (channel != null && GROUP_CCTV.equals(channel.group)))) {
- java.util.List<String> nativeUrls = CctvNativeSources.urls(channel.name);
- if (!nativeUrls.isEmpty()) {
- AppLog.i(
- "TvLive",
- "cctv native channel=" + channel.name + " fallbacks=" + nativeUrls.size());
- final java.util.List<String> playlist = nativeUrls;
- final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
- // 1.9.546：feijiang 列表的主源要求 User-Agent: AptvPlayer-UA，否则 404（ExoPlayer 报 2004）
- headers.put("User-Agent", "AptvPlayer-UA");
- a.open(
- new MainActivity.Screen(
- () -> NativeLiveScreen.show(a, channel.name, playlist, headers, true)),
- true);
- if (onClosed != null) onClosed.run();
- return;
- }
- }
-
  // 1.9.87：网页直播分组在旧 TV 上优先原生 HLS；无原生流则明确提示，不打开假页面
  if (GROUP_WEB.equals(group)) {
  if (webLiveRestricted(a)) {

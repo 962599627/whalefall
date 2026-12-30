@@ -25,6 +25,22 @@ import java.util.regex.Pattern;
 final class CctvNativeSources {
   private CctvNativeSources() {}
 
+  /**
+   * 1.9.551：这些原生源归入「IPTV（原生）」分类，和官网 WebView 分类明确分开。
+   * 名称沿用央视频道名，频道 URL 仅为展示/收藏存储，实际播放时用 urls() 的完整源列表。
+   */
+  static List<TvLive.Channel> channels() {
+    List<TvLive.Channel> out = new ArrayList<>();
+    for (Object[] row : TvLive.CCTV) {
+      String name = (String) row[0];
+      List<String> urls = urls(name);
+      if (!urls.isEmpty()) {
+        out.add(new TvLive.Channel(name, urls.get(0), TvLive.GROUP_IPTV));
+      }
+    }
+    return out;
+  }
+
   private static final Pattern NUMBER = Pattern.compile("^CCTV[-\\s]*(\\d+)");
 
   static List<String> urls(String channelName) {
