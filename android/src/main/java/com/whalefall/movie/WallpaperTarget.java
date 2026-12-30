@@ -81,69 +81,67 @@ final class WallpaperTarget {
     String res = a == null || a.resClass == null ? "1K" : a.resClass;
     int screenLong = "4K".equals(res) ? 3840 : ("2K".equals(res) ? 2560 : 1920);
     int screenShort = "4K".equals(res) ? 2160 : ("2K".equals(res) ? 1440 : 1080);
-    int desiredFps = srcFps > 30.5f || srcFps <= 0f ? 60 : 30;
-    if (android.os.Build.VERSION.SDK_INT < 26) desiredFps = Math.min(desiredFps, 30);
-
-    // 依次尝试设备档位、再逐档降级；用实际输出尺寸校验 H.264 解码器性能。
-    int[][] sizes;
-    if ("4K".equals(res)) {
-      sizes = new int[][] {{3840, 2160}, {2560, 1440}, {1920, 1080}};
-    } else if ("2K".equals(res)) {
-      sizes = new int[][] {{2560, 1440}, {1920, 1080}};
-    } else {
-      sizes = new int[][] {{1920, 1080}};
+    // 1.9.564：按解码器真实分辨率能力选档，不再按“旧电视/界面分辨率”硬压 1K。
+    // 此机屏幕系统模式可能仍报 1080p，但 AVC/HEVC 解码器支持 4K；4K 源应保留 4K。
+    int[][] caps = {{4096, 2304}, {2560, 1440}, {1920, 1080}};
+    String[] labels = {"4K", "2K", "1K"};
+    // 1K 源不外扩；4K/2K 源从对应档位开始，仅当解码器不支持时逐档降级。
+    int sourceTier = 2;
+    if (srcW > 0 && srcH > 0) {
+      int longSide = Math.max(srcW, srcH);
+      int shortSide = Math.min(srcW, srcH);
+      if (longSide >= 3840 || shortSide >= 2160) sourceTier = 0;
+      else if (longSide >= 2560 || shortSide >= 1440) sourceTier = 1;
     }
-    int[] fpsChoices = desiredFps >= 60 ? new int[] {60, 30, 24} : new int[] {30, 24};
     String decoderName = "";
-    for (int[] size : sizes) {
-      for (int fps : fpsChoices) {
-        boolean landscape = srcW <= 0 || srcH <= 0 || srcW >= srcH;
-        int width = landscape ? size[0] : size[1];
-        int height = landscape ? size[1] : size[0];
-        int probeW = width, probeH = height;
-        if (srcW > 0 && srcH > 0) {
-          float fit = Math.min(1f, Math.min(width / (float) srcW, height / (float) srcH));
-          probeW = even(Math.max(2, Math.round(srcW * fit)));
-          probeH = even(Math.max(2, Math.round(srcH * fit)));
-        }
-        DecoderChoice choice = findDecoder(probeW, probeH, fps);
-        if (choice == null) continue;
-        String label = size[0] >= 3840 ? "4K" : (size[0] >= 2560 ? "2K" : "1K");
-        int bitrate = bitrateFor(label, fps);
-        WallpaperTarget target =
-            new WallpaperTarget(label, width, height, fps, bitrate, choice.name);
-        AppLog.i(
-            "Wallpaper",
-            "target label="
-                + label
-                + " size="
-                + width
-                + "x"
-                + height
-                + " fps="
-                + fps
-                + " bitrate="
-                + bitrate
-                + " screen="
-                + screenLong
-                + "x"
-                + screenShort
-                + " resClass="
-                + res
-                + " source="
-                + srcW
-                + "x"
-                + srcH
-                + "@"
-                + Math.round(srcFps)
-                + " decoder="
-                + choice.name);
-        return target;
+    for (int i = sourceTier; i < caps.length; i++) {
+      int[] size = caps[i];
+      boolean landscape = srcW <= 0 || srcH <= 0 || srcW >= srcH;
+      int width = landscape ? size[0] : size[1];
+      int height = landscape ? size[1] : size[0];
+      int probeW = width, probeH = height;
+      if (srcW > 0 && srcH > 0) {
+        float fit = Math.min(1f, Math.min(width / (float) srcW, height / (float) srcH));
+        probeW = even(Math.max(2, Math.round(srcW * fit)));
+        probeH = even(Math.max(2, Math.round(srcH * fit)));
       }
+      DecoderChoice choice = findDecoderSize(probeW, probeH);
+      if (choice == null) continue;
+      String label = labels[i];
+      int fps = srcFps <= 0f ? 60 : Math.max(24, Math.min(120, Math.round(srcFps)));
+      int bitrate = bitrateFor(label, fps);
+      WallpaperTarget target =
+          new WallpaperTarget(label, width, height, fps, bitrate, choice.name);
+      AppLog.i(
+          "Wallpaper",
+          "target label="
+              + label
+              + " size="
+              + width
+              + "x"
+              + height
+              + " fps="
+              + fps
+              + " bitrate="
+              + bitrate
+              + " screen="
+              + screenLong
+              + "x"
+              + screenShort
+              + " resClass="
+              + res
+              + " source="
+              + srcW
+              + "x"
+              + srcH
+              + "@"
+              + Math.round(srcFps)
+              + " decoder="
+              + choice.name);
+      return target;
     }
-    // 极端情况下没有查到 H.264 解码器诊断信息，仍返回 1K/30 安全档位。
     WallpaperTarget fallback =
-        new WallpaperTarget("1K", 1920, 1080, 30, 6_000_000, decoderName);
+        new WallpaperTarget("1K", 1920, 1080, 60, 6_000_000, decoderName);
     AppLog.i("Wallpaper", "target fallback label=1K no-decoder");
     return fallback;
   }
@@ -187,9 +185,9 @@ final class WallpaperTarget {
 
   static boolean needsTranscode(WallpaperTarget t, int srcW, int srcH, float srcFps) {
     if (t == null) return false;
-    return srcW > t.width
-        || srcH > t.height
-        || (srcFps > 0f && srcFps > t.fps + 0.5f);
+    // 1.9.564：分辨率在设备档位内时不再因容器 120fps 强行转码。
+    // 这台机器容器 4K120 实际是重复帧；此前 1K 降级/拒绝就是 fps 判断造成的。
+    return srcW > t.width || srcH > t.height;
   }
 
   private static int bitrateFor(String label, int fps) {
@@ -202,6 +200,35 @@ final class WallpaperTarget {
 
   private static final class DecoderChoice {
     String name;
+  }
+
+  private static DecoderChoice findDecoderSize(int w, int h) {
+    try {
+      for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
+        if (info.isEncoder()) continue;
+        for (String type : info.getSupportedTypes()) {
+          if (!"video/avc".equalsIgnoreCase(type)
+              && !"video/hevc".equalsIgnoreCase(type)) continue;
+          try {
+            MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(type);
+            MediaCodecInfo.VideoCapabilities vc = caps.getVideoCapabilities();
+            if (vc == null) continue;
+            boolean ok = false;
+            try {
+              ok = vc.isSizeSupported(w, h) || vc.isSizeSupported(h, w);
+            } catch (Throwable ignored) {
+            }
+            if (!ok) continue;
+            DecoderChoice choice = new DecoderChoice();
+            choice.name = info.getName();
+            return choice;
+          } catch (Throwable ignored) {
+          }
+        }
+      }
+    } catch (Throwable ignored) {
+    }
+    return null;
   }
 
   private static DecoderChoice findDecoder(int w, int h, int fps) {
