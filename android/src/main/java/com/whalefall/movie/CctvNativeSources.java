@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  * <p>源来自公开列表（2026-12-30 验证至少可完成 ffprobe/ffmpeg 解码）：
  * best-fan/iptv-sources、feijiang1558-collab/cctv-iptv。每个频道第一条为主源，
  * 失败时 NativeLiveScreen 会依次尝试后面的备用源。
+ *
+ * <p>2026-12-30 测速后已删除 404/连接拒绝/低于 2Mbps 的备用源；当前主源约 42~50Mbps，
+ * 保留的备用源均可用且 >=2Mbps。源会过期，后续失效时继续按同样原则清理。
  */
 final class CctvNativeSources {
   private CctvNativeSources() {}
@@ -30,21 +33,17 @@ final class CctvNativeSources {
     switch (key) {
       case "1":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV1",
-            "http://116.77.33.98:44330/tsfile/live/0001_1.m3u8?key=txiptv&playlive=0&authid=0");
+            "http://101.35.240.114:88/live.php?id=CCTV1");
       case "2":
         return list(
             "http://101.35.240.114:88/live.php?id=CCTV2",
             "http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-2-HQ/G_CCTV-2-HQ.m3u8");
       case "3":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV3",
-            "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv3hd",
-            "http://113.26.251.182:8009/hls/3/index.m3u8");
+            "http://101.35.240.114:88/live.php?id=CCTV3");
       case "4":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV4",
-            "http://222.223.41.27:8888/hls/4/index.m3u8");
+            "http://101.35.240.114:88/live.php?id=CCTV4");
       case "5":
         return list(
             "http://101.35.240.114:88/live.php?id=CCTV5",
@@ -79,18 +78,15 @@ final class CctvNativeSources {
             "http://59.172.112.202:8000/hls/11/index.m3u8");
       case "12":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV12",
-            "http://107.150.60.122/live/cctv12hd.m3u8");
+            "http://101.35.240.114:88/live.php?id=CCTV12");
       case "13":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV13",
-            "http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv13hd");
+            "http://101.35.240.114:88/live.php?id=CCTV13");
       case "14":
         return list("http://101.35.240.114:88/live.php?id=CCTV14");
       case "15":
         return list(
-            "http://101.35.240.114:88/live.php?id=CCTV15",
-            "http://gmxw.7766.org:808/hls/102/index.m3u8");
+            "http://101.35.240.114:88/live.php?id=CCTV15");
       case "17":
         return list("http://101.35.240.114:88/live.php?id=CCTV17");
       default:
