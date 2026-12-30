@@ -4389,10 +4389,19 @@ public final class MainActivity extends Activity {
  ui.postDelayed(hiddenSeekPulse, 80);
  } else {
  if (!seekGesture.active || seekGesture.direction != direction) {
+ if (seekGesture.active) seekGesture.cancel();
  seekGesture.begin(direction, base, duration, now);
- }
+ PlaybackController.seekCommit(this, seekGesture.target, false);
+ showPlayerSeekHint(forward, true, seekGesture.target, duration, seekGesture.stepMs);
  ui.removeCallbacks(hiddenSeekPulse);
  ui.postDelayed(hiddenSeekPulse, 80);
+ } else {
+ // 1.9.528：遥控重复键与平滑脉冲并存，不能每次 repeat 都把脉冲重置掉
+ seekGesture.advance(now);
+ int target = seekGesture.target;
+ PlaybackController.seekCommit(this, target, false);
+ showPlayerSeekHint(forward, true, target, duration, seekGesture.stepMs);
+ }
  }
  return true;
  }
