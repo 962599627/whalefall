@@ -6575,7 +6575,10 @@ final class MobileShell {
  engine == 0 ? "Media3（自带软解与字幕增强）" : "Android 系统播放器",
  () -> {
  int next = engine == 0 ? 1 : 0;
- a.prefs.edit().putInt(Prefs.PLAYER_ENGINE, next).apply();
+ a.prefs.edit()
+ .putInt(Prefs.PLAYER_ENGINE, next)
+ .putString(Prefs.PLAYER_KERNEL, next == 1 ? "system" : "exo")
+ .apply();
  refreshInPlace.run();
  });
  final int decoder = a.prefs.getInt(Prefs.DECODER_MODE, 0);

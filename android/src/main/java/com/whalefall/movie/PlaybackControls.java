@@ -850,7 +850,10 @@ final class PlaybackControls {
  new String[] {"Media3 · 网络与字幕优先", "系统播放器"},
  a.prefs.getInt(Prefs.PLAYER_ENGINE, 0),
  i -> {
- a.prefs.edit().putInt(Prefs.PLAYER_ENGINE, i).apply();
+ a.prefs.edit()
+ .putInt(Prefs.PLAYER_ENGINE, i)
+ .putString(Prefs.PLAYER_KERNEL, i == 1 ? "system" : "exo")
+ .apply();
  reload(true);
  });
  }

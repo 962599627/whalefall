@@ -37,7 +37,8 @@ final class VideoWallpaper extends FrameLayout {
     private android.view.TextureView textureView;
     private android.view.Surface textureSurface;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final boolean useExo = Build.VERSION.SDK_INT >= 26;
+    /** 1.9.567：视频壁纸跟随“播放器/播放内核”设置；系统播放器走 MediaPlayer，Media3 走 Exo。 */
+    private boolean useExo = Build.VERSION.SDK_INT >= 26;
     private boolean released, moving, firstFrame;
     /** 1.9.220：性能观测。 */
     private String codecName = "?";
@@ -145,6 +146,23 @@ final class VideoWallpaper extends FrameLayout {
     VideoWallpaper(MainActivity host) {
         super(host);
         this.host = host;
+        if (useExo) {
+            try {
+                String kernel = host.prefs.getString(Prefs.PLAYER_KERNEL, "exo");
+                int engine = host.prefs.getInt(Prefs.PLAYER_ENGINE, 0);
+                boolean useSystem = "system".equals(kernel) || engine == 1;
+                if (useSystem) {
+                    useExo = false;
+                    AppLog.i(
+                            "Wallpaper",
+                            "video engine=mediaplayer reason=player-setting kernel="
+                                    + kernel
+                                    + " engine="
+                                    + engine);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         setTag("wallpaper-video");
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dim = new View(host);

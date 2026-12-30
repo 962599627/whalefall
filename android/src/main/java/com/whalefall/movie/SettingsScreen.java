@@ -512,26 +512,31 @@ final class SettingsScreen {
  a.prefs.edit().putString(Prefs.PLAYER_KERNEL, "exo").apply();
  }
  final String kernelCurrent = kernelMode;
- String kernelLabel = "system".equals(kernelCurrent) ? "系统播放器" : "ExoPlayer（推荐）";
+ String kernelLabel = "system".equals(kernelCurrent) ? "系统播放器" : "Media3（推荐）";
+ // 1.9.567：旧版“播放器 Media3/系统”与新版“播放内核”统一，视频壁纸也跟随这个选择。
+ int engineNow = "system".equals(kernelCurrent) ? 1 : 0;
+ if (a.prefs.getInt(Prefs.PLAYER_ENGINE, 0) != engineNow)
+ a.prefs.edit().putInt(Prefs.PLAYER_ENGINE, engineNow).apply();
  link(
- "播放内核",
+ "播放器",
  "当前："
  + kernelLabel
- + "；默认 ExoPlayer（推荐）；系统播放器仅部分老电视可用",
+ + "；系统播放器会用于视频壁纸（部分老电视对 4K 支持更好）",
  "setting-player-kernel",
  () -> {
  String next = "system".equals(kernelCurrent) ? "exo" : "system";
- a.prefs.edit().putString(Prefs.PLAYER_KERNEL, next).apply();
- AppLog.i("Player", "kernel=mode=" + next + " saved=true");
+ int nextEngine = "system".equals(next) ? 1 : 0;
+ a.prefs.edit()
+ .putString(Prefs.PLAYER_KERNEL, next)
+ .putInt(Prefs.PLAYER_ENGINE, nextEngine)
+ .apply();
+ AppLog.i("Player", "kernel=mode=" + next + " engine=" + nextEngine + " saved=true");
  a.toast(
- "播放内核："
- + ("system".equals(next) ? "系统播放器" : "ExoPlayer（推荐）")
- + "（下次起播生效）");
+ "播放器："
+ + ("system".equals(next) ? "系统播放器" : "Media3")
+ + "（下次起播/壁纸生效）");
  a.refresh();
  });
- // 1.9.172：不再展示旧的「播放器 Media3/系统」选项，统一由「播放内核」控制
- if (a.prefs.getInt(Prefs.PLAYER_ENGINE, 0) != 0)
- a.prefs.edit().putInt(Prefs.PLAYER_ENGINE, 0).apply();
  // 1.9.175：删除 SDK<26 强制软解；自动=硬解优先（无硬解才软解）
  ints(
  "解码方式",
