@@ -71,6 +71,30 @@ final class SettingsScreen {
  a.body.addView(row, size);
  }
 
+ /** 1.9.563：电视端补上卡片透明度设置，入口放到 设置→外观与主题。 */
+ void cardAlpha() {
+ int cur = Math.max(0, Math.min(100, a.prefs.getInt("glass_alpha", 40)));
+ int[] values = {0, 20, 40, 60, 80, 100};
+ String[] labels = {"0% · 全透明", "20%", "40%", "60%", "80%", "100% · 完全不透明"};
+ int selected = 0;
+ for (int i = 0; i < values.length; i++) if (values[i] == cur) selected = i;
+ final int initial = selected;
+ new AppDialog.Builder(a)
+ .setTitle("卡片透明度")
+ .setMessage("当前 " + cur + "%。数值越小，壁纸越容易透过卡片。")
+ .setSingleChoiceItems(
+ labels,
+ initial,
+ (dialog, index) -> {
+ a.prefs.edit().putInt("glass_alpha", values[index]).apply();
+ dialog.dismiss();
+ a.applyGlassTint();
+ a.refresh();
+ })
+ .setNegativeButton("取消", null)
+ .show();
+ }
+
  void open(Runnable page) {
  a.open(new MainActivity.Screen(page), true);
  }
@@ -113,6 +137,12 @@ final class SettingsScreen {
  "底色 / 选择色 / 文字颜色 分别微调",
  "settings-palette",
  () -> CardColorDialog.show(a));
+ link(
+ "卡片透明度",
+ a.prefs.getInt("glass_alpha", 40)
+ + "% · 卡片底色的透明程度（0 透明 / 100 不透明）",
+ "settings-glass-alpha",
+ this::cardAlpha);
  section("备份与诊断");
  link(
  "软件更新",
@@ -1102,10 +1132,12 @@ final class SettingsScreen {
  if (a == null || target == null || !target.isFile()) return false;
  WallpaperTarget.Probe probe = WallpaperTarget.probe(target);
  if (probe.width <= 0 || probe.height <= 0) return false;
+ // 1.9.563：不再直接拒绝高帧率/高分辨率源（此前 4K120 会被“超出解码能力”挡住）。
+ // 仍然按设备档位转码；转码前释放直接播放，避免 ExoPlayer 与转码抢占同一个硬件解码器。
  if (!WallpaperTarget.sourceDecodable(probe)) {
  AppLog.i(
  "Wallpaper",
- "auto check source-not-decodable "
+ "auto check source-not-hard-decodable "
  + probe.width
  + "x"
  + probe.height
@@ -1113,18 +1145,7 @@ final class SettingsScreen {
  + Math.round(probe.fps)
  + " mime="
  + probe.mime
- + " action=skip-transcode");
- a.ui.post(
- () ->
- a.notice(
- "该视频超出本机解码能力（"
- + probe.width
- + "×"
- + probe.height
- + "，"
- + Math.round(probe.fps)
- + "fps），无法在电视上转码；请改用 4K60 / 1080p60 文件。"));
- return false;
+ + " action=transcode-after-release");
  }
  WallpaperTarget wanted =
  WallpaperTarget.detect(a, probe.width, probe.height, probe.fps);
@@ -1149,8 +1170,16 @@ final class SettingsScreen {
  + " need="
  + need);
  if (!need) return false;
- a.prefs.edit().putBoolean("wallpaper_transcode_tried", true).apply();
- a.ui.post(() -> startWallpaperTranscode(a, target, probe.width, probe.height));
+ a.prefs.edit()
+ .putBoolean("wallpaper_transcode_tried", true)
+ // 转码期间先停用直接播放，成功后 done() 会重新开启。
+ .putBoolean(Prefs.WALLPAPER_VIDEO, false)
+ .apply();
+ a.ui.post(
+ () -> {
+ a.releaseWallpaper();
+ startWallpaperTranscode(a, target, probe.width, probe.height);
+ });
  return true;
  }
 
@@ -1271,29 +1300,6 @@ final class SettingsScreen {
  }
 
  static String videoWallpaperRejectReason(MainActivity a, File target) {
- // 1.9.557：先按真实解码能力拦截本机解不了的源（如 4K120），避免进入必然失败的转码。
- WallpaperTarget.Probe sourceProbe = WallpaperTarget.probe(target);
- if (sourceProbe.width > 0
- && sourceProbe.height > 0
- && !WallpaperTarget.sourceDecodable(sourceProbe)) {
- AppLog.i(
- "Wallpaper",
- "video rejected source-not-decodable "
- + sourceProbe.width
- + "x"
- + sourceProbe.height
- + "@"
- + Math.round(sourceProbe.fps)
- + " mime="
- + sourceProbe.mime);
- return "视频超出本机解码能力（"
- + sourceProbe.width
- + "×"
- + sourceProbe.height
- + "，"
- + Math.round(sourceProbe.fps)
- + "fps），无法在电视上转码；请改用 4K60 / 1080p60 文件";
- }
  // 1.9.230：4K/超大不再拒绝，改为导入后自动转码（见 saveVideoWallpaper）
  // 1.9.113：新系统（SDK>=26）行为回到 1.9.82：允许 ExoPlayer + 4K/HEVC，不做严格规格限制
  if (android.os.Build.VERSION.SDK_INT >= 26) {
