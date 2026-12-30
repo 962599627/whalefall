@@ -1175,8 +1175,9 @@ final class TvDetailLayout {
  } else {
  ep.setNextFocusLeftId(episodes.get(i - 1).getId());
  }
+ // 左列（偶数）→ 右列下一格；右列 → 自身（修复 02/04/06 选不到）
  ep.setNextFocusRightId(
- !leftCol && i + 1 < episodes.size() ? episodes.get(i + 1).getId() : ep.getId());
+ leftCol && i + 1 < episodes.size() ? episodes.get(i + 1).getId() : ep.getId());
  if (i >= 2) {
  ep.setNextFocusUpId(episodes.get(i - 2).getId());
  } else {
